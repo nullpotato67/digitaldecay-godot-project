@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 FileManager="*res://scripts/file_manager.gd"
 GameCalendar="*res://scripts/game_calendar.gd"
 DebugConsole="*res://scenes/debug_console.tscn"
+VerificationTooltip="*res://scripts/verification_tooltip.gd"
 
 [display]
 

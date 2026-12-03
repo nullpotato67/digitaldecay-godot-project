@@ -29,6 +29,26 @@ extends Resource
 @export var integrity_initialized: bool = false
 @export var pending_integrity_loss: float = 0.0
 
+# --- LAST VERIFICATION SNAPSHOT ---
+# A frozen copy of what the player saw the last time this file was verified
+# (via Verify or a Full Storage Scan). The hover tooltip shows this snapshot,
+# NOT the live values, so the player has to verify again to see current stats.
+@export var has_verification_snapshot: bool = false
+@export var snapshot_integrity: float = 0.0
+@export var snapshot_format_status: String = ""
+@export var snapshot_backups: int = 0
+@export var snapshot_day: int = -1
+@export var snapshot_threat_detected: bool = false
+
+## Store the current verified values as the "latest verified result".
+func record_verification_snapshot(current_day: int) -> void:
+	has_verification_snapshot = true
+	snapshot_integrity = integrity
+	snapshot_format_status = format_status
+	snapshot_backups = backups
+	snapshot_day = current_day
+	snapshot_threat_detected = is_virus or is_malicious
+
 ## Initialize file data on its first verification.
 func initialize_verification(current_day: int):
 	if is_verified:

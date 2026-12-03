@@ -136,6 +136,7 @@ func _on_verify_pressed():
 			else:
 				file.last_verified_day = GameCalendar.current_day
 			file.is_virus_revealed = file.is_virus
+			file.record_verification_snapshot(GameCalendar.current_day)
 			progress_dialog.set_virus_warning(file.is_virus)
 				
 			_set_all_buttons_disabled(false)

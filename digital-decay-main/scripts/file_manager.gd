@@ -108,6 +108,7 @@ func run_full_storage_scan(files_to_scan: Array[FileItem], current_day: int) -> 
 			file.initialize_verification(current_day)
 		else:
 			file.last_verified_day = current_day
+		file.record_verification_snapshot(current_day)
 		if file.is_corrupted or file.integrity < 75.0:
 			results["corrupted"] += 1
 		if file.format_status == "Outdated":

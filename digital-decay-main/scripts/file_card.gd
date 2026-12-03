@@ -10,6 +10,43 @@ extends PanelContainer
 var file_data: FileItem
 var is_incoming_card: bool = false
 
+# Hover-to-see-last-verification state.
+var _hover_time: float = 0.0
+var _tooltip_shown: bool = false
+
+
+func _process(delta: float) -> void:
+	if _is_hovered():
+		_hover_time += delta
+		if not _tooltip_shown and _hover_time >= VerificationTooltip.HOVER_DELAY:
+			_tooltip_shown = true
+			VerificationTooltip.show_for(file_data, self)
+	else:
+		_reset_hover()
+
+
+# True when the mouse is directly over this card (or one of its children),
+# not covered by a popup, and no drag is in progress.
+func _is_hovered() -> bool:
+	if file_data == null or not file_data.has_verification_snapshot or not is_visible_in_tree():
+		return false
+	var viewport := get_viewport()
+	if viewport == null or viewport.gui_is_dragging():
+		return false
+	var hovered := viewport.gui_get_hovered_control()
+	return hovered != null and (hovered == self or is_ancestor_of(hovered))
+
+
+func _reset_hover() -> void:
+	_hover_time = 0.0
+	if _tooltip_shown:
+		_tooltip_shown = false
+		VerificationTooltip.hide_for(self)
+
+
+func _exit_tree() -> void:
+	_reset_hover()
+
 
 # Initialization: Called by IncomingFilesPanel or StorageNetworkPanel
 func setup(p_file_data: FileItem, incoming_style: bool = false):
@@ -95,6 +132,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if GameCalendar.is_storage_unavailable_due_to_weather(file_data.stored_location):
 		return null
 		
+	_reset_hover()
 	print("Started dragging file: ", file_data.title)
 	
 	# Pass the resource reference so changes stay synchronized across the UI.

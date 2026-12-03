@@ -82,6 +82,11 @@ var scan_duration_seconds: float = 0.0
 var ui_refresh_elapsed: float = 0.0
 var stats_tab: Button
 var scan_tab: Button
+# Which scan groups are checked. "all" covers every stored file; otherwise the
+# scan covers the union of the checked groups.
+var scan_selected_kinds := {"all": true, "never": false, "stale": false}
+var scan_check_labels := {}
+var scan_queue: Array[FileItem] = []
 
 func _ready():
 	visible = false
@@ -449,16 +454,61 @@ func _refresh_scan_data():
 	var never_verified = 0
 	var stale_verified = 0
 	for file in all_files:
-		if not file.is_verified:
+		if _is_never_verified(file):
 			never_verified += 1
-		elif GameCalendar.current_day - file.last_verified_day >= 2:
+		elif _is_stale_verified(file):
 			stale_verified += 1
 	if scan_total_label:
 		scan_total_label.text = "%d files" % all_files.size()
 		scan_never_label.text = "%d files" % never_verified
 		scan_stale_label.text = "%d files" % stale_verified
-		scan_selected_label.text = str(all_files.size())
-		scan_estimate_label.text = "Estimated time: %d sec" % (all_files.size() * 3)
+	_update_scan_selection_ui()
+
+func _is_never_verified(file: FileItem) -> bool:
+	return not file.is_verified
+
+func _is_stale_verified(file: FileItem) -> bool:
+	return file.is_verified and GameCalendar.current_day - file.last_verified_day >= 2
+
+## Files the scan will cover, based on the checked rows.
+func _get_files_to_scan() -> Array[FileItem]:
+	var all_files := _get_stored_files()
+	if scan_selected_kinds["all"]:
+		return all_files
+	var selected: Array[FileItem] = []
+	for file in all_files:
+		if (scan_selected_kinds["never"] and _is_never_verified(file)) or (scan_selected_kinds["stale"] and _is_stale_verified(file)):
+			selected.append(file)
+	return selected
+
+func _toggle_scan_kind(kind: String):
+	if is_scanning:
+		return
+	scan_selected_kinds[kind] = not scan_selected_kinds[kind]
+	_reset_scan_result_view()
+	_update_scan_selection_ui()
+
+func _reset_scan_result_view():
+	scan_ring.set_progress(0.0)
+	scan_selected_label.add_theme_font_size_override("font_size", 56)
+	scan_caption_label.text = "Files selected"
+	scan_result_label.hide()
+	scan_estimate_label.show()
+	begin_scan_button.text = "Begin Scan"
+
+func _update_scan_selection_ui():
+	for kind in scan_check_labels:
+		var check: Label = scan_check_labels[kind]
+		# Keep the slot so the counts don't shift when a row is unchecked.
+		check.modulate.a = 1.0 if scan_selected_kinds[kind] else 0.0
+	if is_scanning or scan_selected_label == null:
+		return
+	if scan_caption_label.text == "Scan complete":
+		return
+	var count := _get_files_to_scan().size()
+	scan_selected_label.text = str(count)
+	scan_estimate_label.text = "Estimated time: %d sec" % (count * 3)
+	begin_scan_button.disabled = count == 0
 
 func _get_stored_files() -> Array[FileItem]:
 	var files: Array[FileItem] = []
@@ -624,7 +674,8 @@ func _on_confirm_scan_pressed():
 	scan_confirmation_overlay.hide()
 	begin_scan_requested.emit()
 	scan_elapsed_seconds = 0.0
-	scan_duration_seconds = maxf(float(_get_stored_files().size()) * 3.0, 1.0)
+	scan_queue = _get_files_to_scan()
+	scan_duration_seconds = maxf(float(scan_queue.size()) * 3.0, 1.0)
 	is_scanning = true
 	scan_ring.set_progress(0.0)
 	scan_selected_label.add_theme_font_size_override("font_size", 56)
@@ -700,20 +751,23 @@ func _scan_image_button() -> Button:
 
 func _cancel_full_scan():
 	is_scanning = false
-	scan_ring.set_progress(0.0)
-	scan_selected_label.text = str(_get_stored_files().size())
-	scan_caption_label.text = "Files selected"
-	scan_estimate_label.show()
-	scan_estimate_label.text = "Estimated time: %d sec" % (_get_stored_files().size() * 3)
-	scan_result_label.hide()
+	scan_queue.clear()
+	_reset_scan_result_view()
 	begin_scan_button.disabled = false
-	begin_scan_button.text = "Begin Scan"
+	_update_scan_selection_ui()
 
 func _complete_full_scan():
 	is_scanning = false
 	scan_elapsed_seconds = scan_duration_seconds
 	scan_ring.set_progress(1.0)
-	var result = FileManager.run_full_storage_scan(_get_stored_files(), GameCalendar.current_day)
+	# Drop files that were deleted or moved off-network during the scan.
+	var still_stored := _get_stored_files()
+	var scanned: Array[FileItem] = []
+	for file in scan_queue:
+		if still_stored.has(file):
+			scanned.append(file)
+	scan_queue.clear()
+	var result = FileManager.run_full_storage_scan(scanned, GameCalendar.current_day)
 	_refresh_scan_data()
 	scan_selected_label.text = "Done"
 	scan_selected_label.add_theme_font_size_override("font_size", 42)
@@ -734,7 +788,16 @@ func _add_scan_count_row(parent: VBoxContainer, title: String, kind: String):
 	row.add_child(_spacer())
 	var value = _label("0 files", 12, MUTED_TEXT)
 	row.add_child(value)
-	row.add_child(_label("✓", 17, ACCENT))
+	var check = _label("✓", 17, ACCENT)
+	check.custom_minimum_size.x = 18
+	row.add_child(check)
+	scan_check_labels[kind] = check
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_toggle_scan_kind(kind)
+	)
 	parent.add_child(row)
 	match kind:
 		"all": scan_total_label = value
