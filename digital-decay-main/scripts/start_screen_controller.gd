@@ -195,7 +195,31 @@ func _on_viewport_size_changed():
 	_layout_loading()
 	_layout_shift_ended()
 
+## Close every window and put the desk back to its default state.
+func reset_workstation():
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	VerificationTooltip.hide_tooltip()
+	var workspace = scene.get_node_or_null("RootLayout/MainLayout/MidPanel/ArchiveWorkspace")
+	if workspace and workspace.has_method("reset_workspace"):
+		workspace.reset_workspace()
+	var network = scene.get_node_or_null("RootLayout/MainLayout/RightPanel/StorageNetworkPanel")
+	if network and network.has_method("reset_to_default"):
+		network.reset_to_default()
+	var manage_screen = scene.get_node_or_null("ManageStorageScreen")
+	if manage_screen and manage_screen.has_method("force_close"):
+		manage_screen.force_close()
+	for popup_name in ["CalendarPopup", "NewsPopup", "MailPopup"]:
+		var popup = scene.get_node_or_null(popup_name)
+		if popup:
+			popup.hide()
+	var bottom_bar = scene.get_node_or_null("BottomBar")
+	if bottom_bar and bottom_bar.has_method("close_power_menu"):
+		bottom_bar.close_power_menu()
+
 func _on_day_transition_started(_new_day: int):
+	reset_workstation()
 	show()
 	move_to_front()
 	_run_loading_sequence(true)
@@ -204,15 +228,12 @@ func begin_blizzard_restart_flow() -> void:
 	if is_blizzard_restart_flow:
 		return
 	is_blizzard_restart_flow = true
-	start_page.hide()
-	transition_page.hide()
-	loading_layer.hide()
-	shift_ended_layer.hide()
-	restart_placeholder_layer.show()
+	GameCalendar.pause_timer()
+	reset_workstation()
+	restart_placeholder_layer.hide()
 	show()
 	move_to_front()
-	await get_tree().create_timer(5.0).timeout
-	restart_placeholder_layer.hide()
+	# Same black screen -> loading -> login sequence as the day transition.
 	await _run_loading_sequence(true)
 
 func _on_shift_ended():
@@ -254,6 +275,7 @@ func _on_transition_login_pressed():
 	hide()
 	if restart_placeholder_layer and is_blizzard_restart_flow:
 		is_blizzard_restart_flow = false
+		GameCalendar.resume_timer()
 		blizzard_restart_login_completed.emit()
 	else:
 		GameCalendar.day_transition_finished.emit()

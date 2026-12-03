@@ -24,6 +24,45 @@ const FILE_CARD_SCENE = preload("res://scenes/FileCard.tscn") # Update this path
 @onready var file_list_vbox: VBoxContainer = %FileListVBox
 
 var current_selected_card: StorageItemCard = null
+# The drive currently showing its capacity. Internal Drive by default; any other
+# drive shows its capacity only while hovered.
+var capacity_shown_card: StorageItemCard = null
+
+
+func _process(_delta: float) -> void:
+	if not drive_list_view.visible:
+		return
+	var target: StorageItemCard = _get_hovered_drive_card()
+	if target == null:
+		target = drive_cards[0]
+	if target != capacity_shown_card:
+		_show_capacity_for(target)
+
+
+func _get_hovered_drive_card() -> StorageItemCard:
+	var viewport := get_viewport()
+	if viewport == null:
+		return null
+	var hovered := viewport.gui_get_hovered_control()
+	if hovered == null:
+		return null
+	for card in drive_cards:
+		if card and (hovered == card or card.is_ancestor_of(hovered)):
+			return card
+	return null
+
+
+func _show_capacity_for(target: StorageItemCard) -> void:
+	capacity_shown_card = target
+	for card in drive_cards:
+		if card:
+			card.set_capacity_visible(card == target)
+
+
+## Back to the default view: drive list, Internal Drive capacity showing.
+func reset_to_default() -> void:
+	_on_back_button_pressed()
+	_show_capacity_for(drive_cards[0])
 
 
 func _ready():
@@ -109,8 +148,10 @@ func _render_drive_files(card: StorageItemCard):
 		file_list_vbox.add_child(empty_lbl)
 		return
 
-	# Render a card for each file.
-	for file in card.stored_files:
+	# Render a card for each file, newest first.
+	var newest_first := card.stored_files.duplicate()
+	newest_first.reverse()
+	for file in newest_first:
 		var file_card_instance = FILE_CARD_SCENE.instantiate()
 		file_list_vbox.add_child(file_card_instance)
 		

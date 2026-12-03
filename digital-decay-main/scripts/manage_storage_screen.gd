@@ -87,6 +87,7 @@ var scan_tab: Button
 var scan_selected_kinds := {"all": true, "never": false, "stale": false}
 var scan_check_labels := {}
 var scan_queue: Array[FileItem] = []
+var manage_close_button: Button
 
 func _ready():
 	visible = false
@@ -187,8 +188,9 @@ func _build_header() -> PanelContainer:
 	close_button.add_theme_color_override("font_color", Color("#ff0078"))
 	close_button.add_theme_color_override("font_hover_color", Color("#ff4d9d"))
 	close_button.tooltip_text = "Close Manage Storage"
-	close_button.pressed.connect(hide)
+	close_button.pressed.connect(close_manage_storage)
 	row.add_child(close_button)
+	manage_close_button = close_button
 	return header
 
 func _build_stats_page() -> Control:
@@ -485,6 +487,14 @@ func _toggle_scan_kind(kind: String):
 	if is_scanning:
 		return
 	scan_selected_kinds[kind] = not scan_selected_kinds[kind]
+	# "All files" and the specific groups are exclusive: picking a group unchecks
+	# "All files", picking "All files" unchecks the groups.
+	if scan_selected_kinds[kind]:
+		if kind == "all":
+			scan_selected_kinds["never"] = false
+			scan_selected_kinds["stale"] = false
+		else:
+			scan_selected_kinds["all"] = false
 	_reset_scan_result_view()
 	_update_scan_selection_ui()
 
@@ -685,6 +695,7 @@ func _on_confirm_scan_pressed():
 	scan_estimate_label.hide()
 	begin_scan_button.disabled = false
 	begin_scan_button.text = "Cancel"
+	_set_scan_lock(true)
 
 func _build_scan_confirmation_dialog():
 	scan_confirmation_overlay = Control.new()
@@ -751,6 +762,7 @@ func _scan_image_button() -> Button:
 
 func _cancel_full_scan():
 	is_scanning = false
+	_set_scan_lock(false)
 	scan_queue.clear()
 	_reset_scan_result_view()
 	begin_scan_button.disabled = false
@@ -758,6 +770,7 @@ func _cancel_full_scan():
 
 func _complete_full_scan():
 	is_scanning = false
+	_set_scan_lock(false)
 	scan_elapsed_seconds = scan_duration_seconds
 	scan_ring.set_progress(1.0)
 	# Drop files that were deleted or moved off-network during the scan.
@@ -888,7 +901,45 @@ func _format_size(gigabytes: float) -> String:
 		return "%.1f TB" % (gigabytes / 1000.0)
 	return "%.0f GB" % gigabytes
 
+## Close button: blocked while a scan is running. The scan page goes back to its
+## default "files selected" state for the next visit.
+func close_manage_storage():
+	if is_scanning:
+		return
+	_reset_scan_to_default()
+	hide()
+
+## Close everything immediately (new day / computer crash), cancelling any scan.
+func force_close():
+	if is_scanning:
+		_cancel_full_scan()
+	if scan_confirmation_overlay:
+		scan_confirmation_overlay.hide()
+	if repair_confirmation_overlay:
+		repair_confirmation_overlay.hide()
+	_reset_scan_to_default()
+	if stats_page:
+		_show_stats_page()
+	hide()
+
+func _reset_scan_to_default():
+	if is_scanning or scan_ring == null:
+		return
+	scan_selected_kinds = {"all": true, "never": false, "stale": false}
+	_reset_scan_result_view()
+	_refresh_scan_data()
+
+## While scanning, only the scan's Cancel button can be used.
+func _set_scan_lock(locked: bool):
+	if manage_close_button:
+		manage_close_button.disabled = locked
+	if stats_tab:
+		stats_tab.disabled = locked
+	if scan_tab:
+		scan_tab.disabled = locked
+
 func _show_stats_page():
+	_reset_scan_to_default()
 	stats_page.visible = true
 	scan_page.visible = false
 	_update_tab_styles()

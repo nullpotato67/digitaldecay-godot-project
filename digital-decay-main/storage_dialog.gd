@@ -175,8 +175,8 @@ func _on_backup_drive_pressed(index: int):
 
 func _on_backup_drive_hover(index: int, hovering: bool):
 	if index >= 0 and index < row_hover_art.size():
+		# Only the hovered row gets a highlight; the other rows keep their default look.
 		row_hover_art[index].visible = hovering and selected_card != drive_cards[index]
-		selection_rows.texture = load(BACKUP_ASSET_ROOT + "destination/backup_destination_drive_rows_hover.png") if hovering else load(BACKUP_ASSET_ROOT + "destination/backup_destination_drive_rows_default.png")
 
 func _select_card(card: StorageItemCard, drive_type: String):
 	if card == null or _is_live_drive_repairing(drive_type) or _is_live_drive_weather_unavailable(drive_type):
@@ -222,6 +222,9 @@ func _start_saving_process():
 	if _is_live_file_source_weather_unavailable() or _is_live_drive_repairing(selected_drive_type) or _is_live_drive_weather_unavailable(selected_drive_type):
 		file_info_label.text = base_file_info_text + "\nThis drive is currently unavailable."
 		_set_backup_notice("This drive is currently unavailable.")
+		return
+	if not is_backup_mode and current_file.stored_location == selected_drive_type:
+		file_info_label.text = base_file_info_text + "\nThis file is already stored on this drive."
 		return
 	var live_drive = _get_live_drive(selected_drive_type)
 	var used_gb = live_drive.used_capacity_gb if live_drive else selected_card.used_capacity_gb
@@ -433,7 +436,7 @@ func _build_backup_art_ui():
 	for i in range(5):
 		var hover := ColorRect.new()
 		hover.name = "DriveHover%d" % i
-		hover.color = Color(0.38, 0.34, 0.98, 0.10)
+		hover.color = Color(0.36, 0.33, 0.90, 0.14)
 		hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hover.hide()
 		selection_window.add_child(hover)

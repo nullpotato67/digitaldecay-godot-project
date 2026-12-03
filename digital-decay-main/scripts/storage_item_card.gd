@@ -24,6 +24,14 @@ var repair_time_remaining: float = 0.0
 @onready var value_label: Label = %ValueLabel
 @onready var progress_bar: ProgressBar = %StorageProgressBar
 @onready var file_list_container: VBoxContainer = %FileListContainer
+@onready var capacity_row: Control = get_node_or_null("RightVBox/CapacityHBox")
+
+## Show or hide the capacity text and bar (the name always stays visible).
+func set_capacity_visible(show_capacity: bool) -> void:
+	if capacity_row:
+		capacity_row.visible = show_capacity
+	if progress_bar:
+		progress_bar.visible = show_capacity
 
 
 func _ready():

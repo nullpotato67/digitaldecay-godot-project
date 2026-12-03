@@ -81,12 +81,12 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	# Return the previous unstored file and remove the new file from incoming items.
 	FileManager.replace_workspace_file(previous_file, file)
 	
+	# Incoming cards leave the list when opened. A file that is already stored
+	# stays on its drive while it is being inspected, so drive capacity does not
+	# change just from opening it.
 	var source_node = data.get("source_node")
-	if is_instance_valid(source_node):
+	if source_location.is_empty() and is_instance_valid(source_node):
 		source_node.queue_free()
-
-	if right_storage_panel and not source_location.is_empty():
-		right_storage_panel.remove_file_from_drive(source_location, file)
 
 	if right_storage_panel and previous_file != null and previous_file != file and not previous_file.stored_location.is_empty():
 		right_storage_panel.restore_file_to_drive(previous_file.stored_location, previous_file)
@@ -179,8 +179,10 @@ func _format_verify_report(file: FileItem) -> String:
 Integrity: %.0f%% 
 Format: %s
 Backups: %d
-Last Verified: Day %d""" % [
-		file.title, file.integrity, file.format_status, file.backups, file.last_verified_day
+Last Verified: Day %d
+Threats Detected: %s""" % [
+		file.title, file.integrity, file.format_status, file.backups, file.last_verified_day,
+		"1 Found" if file.is_virus or file.is_malicious else "None"
 	]
 
 func reset_to_drop_zone():
@@ -230,3 +232,23 @@ func _on_delete_confirmed():
 		reset_to_drop_zone()
 
 	pending_delete_file = null
+
+## New day / computer restart: close every workspace window and go back to the
+## empty drop zone. An unstored file goes back to Incoming Files; a stored file
+## simply stays on its drive.
+func reset_workspace() -> void:
+	if progress_dialog:
+		if progress_dialog.is_running:
+			progress_dialog.cancel_current_task()
+		progress_dialog.hide()
+	if repair_dialog and repair_dialog.visible:
+		repair_dialog._on_no_pressed()
+	if storage_dialog and storage_dialog.visible:
+		storage_dialog._on_close_pressed()
+	if delete_confirmation_dialog:
+		delete_confirmation_dialog.hide()
+	pending_delete_file = null
+	_set_all_buttons_disabled(false)
+	if current_inspecting_file != null:
+		FileManager.replace_workspace_file(current_inspecting_file, null)
+	reset_to_drop_zone()

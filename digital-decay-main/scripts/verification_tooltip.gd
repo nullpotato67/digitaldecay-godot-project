@@ -24,7 +24,7 @@ var _integrity_value: Label
 var _format_value: Label
 var _backups_value: Label
 var _verified_value: Label
-var _threat_row: HBoxContainer
+var _threats_value: Label
 var _owner: Control = null
 
 
@@ -45,7 +45,8 @@ func show_for(file: FileItem, card: Control) -> void:
 	_format_value.add_theme_color_override("font_color", WARN_COLOR if file.snapshot_format_status == "Outdated" else TEXT_COLOR)
 	_backups_value.text = str(file.snapshot_backups)
 	_verified_value.text = _days_ago_text(file.snapshot_day)
-	_threat_row.visible = file.snapshot_threat_detected
+	_threats_value.text = "1 Found" if file.snapshot_threat_detected else "None"
+	_threats_value.add_theme_color_override("font_color", BAD_COLOR if file.snapshot_threat_detected else TEXT_COLOR)
 	_panel.reset_size()
 	_panel.show()
 	_place_near_mouse()
@@ -142,11 +143,7 @@ func _build() -> void:
 	_format_value = _add_row(column, "Format")
 	_backups_value = _add_row(column, "Backups")
 	_verified_value = _add_row(column, "Last Verified")
-
-	_threat_row = HBoxContainer.new()
-	_threat_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_threat_row.add_child(_label("⚠ Malicious content detected", 13, BAD_COLOR))
-	column.add_child(_threat_row)
+	_threats_value = _add_row(column, "Threats Detected")
 
 	var footer := _label("Verify again to see current status.", 11, MUTED_TEXT)
 	column.add_child(footer)

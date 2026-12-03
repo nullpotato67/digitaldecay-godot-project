@@ -24,7 +24,9 @@ extends Resource
 @export var is_verified: bool = false     # Whether the file has been verified.
 @export var integrity: float = 100.0      # Integrity percentage (80.0 to 100.0).
 @export var format_status: String = ""    # "Compatible" or "Outdated".
-@export var backups: int = 0              # Number of backups (initially 0).
+@export var backups: int = 0              # Total copies of the original file (shared by the original and its backups).
+@export var family_id: String = ""        # id of the original file; shared by every backup made from it.
+@export var backup_name_counter: int = 0  # Used to name this file's own backups (_01, _02...).
 @export var last_verified_day: int = -1   # Day of the most recent verification.
 @export var integrity_initialized: bool = false
 @export var pending_integrity_loss: float = 0.0
@@ -64,7 +66,6 @@ func initialize_verification(current_day: int):
 		_update_corruption_flag()
 	# Randomly choose Compatible or Outdated.
 	format_status = "Compatible" if randf() > 0.5 else "Outdated"
-	backups = 0
 	last_verified_day = current_day
 
 ## Apply daily natural degradation when Calendar or FileManager advances the day.

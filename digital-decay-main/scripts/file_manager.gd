@@ -20,6 +20,11 @@ var weekly_library: Array[FileItem] = []
 # Past historical archives
 var archived_history: Array[FileItem] = []
 
+# Files the player deleted this week (counted in the weekly report).
+var weekly_deleted_count: int = 0
+# Latest weekly report values, shown in the "Weekly Report" email.
+var last_weekly_report: Dictionary = {}
+
 # Sample file names and types for simulation
 const SAMPLE_FILES = [
 	{"name": "research_paper_1998", "type": "pdf", "subject": "Science/Technology", "min_mb": 10, "max_mb": 50},
@@ -205,6 +210,9 @@ func delete_file(file: FileItem) -> bool:
 	registered_files.erase(file)
 	weekly_library.erase(file)
 	archived_history.erase(file)
+	if not file.family_id.is_empty():
+		_refresh_family_backup_count(file.family_id)
+	weekly_deleted_count += 1
 
 	emit_signal("pending_files_updated", pending_files)
 	emit_signal("file_deleted", file)
@@ -222,18 +230,24 @@ func create_backup(file: FileItem, storage_id: String) -> bool:
 	if backup_copy == null:
 		return false
 
-	file.backups += 1
-	var backup_suffix = "_backup%03d" % file.backups
+	# Name copies after the file they were made from:
+	# file.png -> file_01.png, file_02.png; a backup of file_01.png -> file_01_01.png
+	if file.family_id.is_empty():
+		file.family_id = file.id
+	file.backup_name_counter += 1
+	var backup_suffix = "_%02d" % file.backup_name_counter
 	backup_copy.id = file.id + backup_suffix
 	var extension_separator = file.title.rfind(".")
 	if extension_separator > 0:
 		backup_copy.title = file.title.substr(0, extension_separator) + backup_suffix + file.title.substr(extension_separator)
 	else:
 		backup_copy.title = file.title + backup_suffix
-	backup_copy.backups = 0
+	backup_copy.family_id = file.family_id
+	backup_copy.backup_name_counter = 0
 	backup_copy.stored_location = storage_id
 	backup_copy.is_virus_revealed = false
 	registered_files.append(backup_copy)
+	_refresh_family_backup_count(file.family_id)
 
 	emit_signal("backup_created", file, backup_copy, storage_id)
 	print("[FileManager] Backup created: ", backup_copy.title, " | Drive: ", storage_id)
@@ -241,6 +255,60 @@ func create_backup(file: FileItem, storage_id: String) -> bool:
 	
 ## Archive cleanup called at the end of the week
 func archive_weekly_files():
+	_build_weekly_report()
+	# Files still waiting in Incoming Files were never archived and are removed.
+	for file in pending_files:
+		registered_files.erase(file)
+	pending_files.clear()
+	weekly_deleted_count = 0
+	emit_signal("pending_files_updated", pending_files)
 	archived_history.append_array(weekly_library)
 	weekly_library.clear()
 	print("All files for this week have been packaged and moved to the historical archive!")
+
+## Backups = how many copies of the original file currently exist
+## (every file in the family except one). Shared by the original and all copies.
+func _refresh_family_backup_count(family: String) -> void:
+	var members: Array[FileItem] = []
+	for registered in registered_files:
+		if registered.family_id == family:
+			members.append(registered)
+	for member in members:
+		member.backups = maxi(members.size() - 1, 0)
+
+const STORAGE_DISPLAY_NAMES := {
+	"internal": "Internal Drive",
+	"external": "External Drive",
+	"cloud": "Cloud Storage",
+	"local": "Local Server",
+	"usb": "USB",
+}
+
+## Summarize this week's work for the Weekly Report email.
+func _build_weekly_report() -> void:
+	var subject_counts := {}
+	var storage_counts := {}
+	var archived_count := 0
+	for file in weekly_library:
+		if not registered_files.has(file) or file.stored_location.is_empty():
+			continue
+		archived_count += 1
+		var subject := file.subject if not file.subject.is_empty() else file.file_type.capitalize()
+		subject_counts[subject] = int(subject_counts.get(subject, 0)) + 1
+		storage_counts[file.stored_location] = int(storage_counts.get(file.stored_location, 0)) + 1
+	var most_used_id := _most_common_key(storage_counts)
+	last_weekly_report = {
+		"archived": archived_count,
+		"discarded": weekly_deleted_count + pending_files.size(),
+		"subject": _most_common_key(subject_counts) if not subject_counts.is_empty() else "None",
+		"storage": STORAGE_DISPLAY_NAMES.get(most_used_id, "None"),
+	}
+
+func _most_common_key(counts: Dictionary) -> String:
+	var best_key := ""
+	var best_count := -1
+	for key in counts:
+		if int(counts[key]) > best_count:
+			best_count = int(counts[key])
+			best_key = str(key)
+	return best_key

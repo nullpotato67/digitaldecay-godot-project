@@ -49,6 +49,14 @@ var return_button: TextureButton
 var embedded_return_button: Button
 var read_status: Array[bool] = [false, false, false, false, false, false, false]
 var available_email_numbers: Array[int] = [1, 2, 3]
+var weekly_report_labels: Array[Label] = []
+
+const WEEKLY_REPORT_EMAIL_INDEX: int = 6  # email_full_07 (Weekly Report: Week 1)
+# Where each value starts on email_full_07.png (877 x 1211 px): end of the label + gap, line top.
+const WEEKLY_REPORT_VALUE_POSITIONS: Array[Vector2] = [
+	Vector2(362, 718), Vector2(455, 757), Vector2(344, 797), Vector2(360, 835)
+]
+const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "subject", "storage"]
 
 func _ready():
 	visible = false
@@ -117,6 +125,18 @@ func _build_pages():
 	detail_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail_page.add_child(detail_image)
 
+	# Live values written next to the blank fields of the weekly report email.
+	var art_scale := DETAIL_SIZE.x / 877.0
+	for value_position in WEEKLY_REPORT_VALUE_POSITIONS:
+		var value_label := Label.new()
+		value_label.position = value_position * art_scale
+		value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		value_label.add_theme_font_size_override("font_size", 12)
+		value_label.add_theme_color_override("font_color", Color("#191824"))
+		value_label.visible = false
+		detail_page.add_child(value_label)
+		weekly_report_labels.append(value_label)
+
 	long_email_scroll = ScrollContainer.new()
 	long_email_scroll.position = Vector2(24, 72)
 	long_email_scroll.size = Vector2(361, 468)
@@ -167,8 +187,11 @@ func _refresh_inbox_rows():
 		return
 	for child in inbox_rows.get_children():
 		child.queue_free()
-	for email_number in available_email_numbers:
-		var index := email_number - 1
+	# Newest email at the top.
+	var newest_first := available_email_numbers.duplicate()
+	newest_first.reverse()
+	for email_number in newest_first:
+		var index: int = email_number - 1
 		var row = TextureButton.new()
 		row.ignore_texture_size = true
 		row.stretch_mode = TextureButton.STRETCH_SCALE
@@ -221,6 +244,14 @@ func _open_email(index: int):
 		long_email_scroll.scroll_vertical = 0
 	else:
 		detail_image.texture = FULL_EMAIL_IMAGES[index - 1]
+	_update_weekly_report_values(index == WEEKLY_REPORT_EMAIL_INDEX)
+
+func _update_weekly_report_values(show_values: bool) -> void:
+	var report: Dictionary = FileManager.last_weekly_report
+	for i in range(weekly_report_labels.size()):
+		var value_label := weekly_report_labels[i]
+		value_label.visible = show_values
+		value_label.text = str(report.get(WEEKLY_REPORT_KEYS[i], "—"))
 
 func _make_texture_rect(texture: Texture2D, rect_size: Vector2) -> TextureRect:
 	var texture_rect = TextureRect.new()
