@@ -130,7 +130,6 @@ var scan_ring: ScanRing
 var ring_big_label: Label
 var scan_button: TextureButton
 var scan_estimate_label: Label
-var scan_lock_label: Label
 var scan_confirmation_overlay: Control
 var risk_popup: Control
 
@@ -185,11 +184,11 @@ func open_manage_storage(drives: Array[StorageItemCard]) -> void:
 	move_to_front()
 
 
-## Close button: blocked while a scan is running. The scan page goes back to
-## its default state for the next visit.
+## Close button: cancels a running scan; the scan page goes back to its
+## default state ("N Files selected") for the next visit.
 func close_manage_storage() -> void:
 	if is_scanning:
-		return
+		_cancel_full_scan()
 	_reset_scan_to_default()
 	hide()
 
@@ -388,13 +387,6 @@ func _build_scan_page() -> Control:
 	scan_estimate_label.position = UIArt.px(ESTIMATE_CENTER - Vector2(450, 30))
 	page.add_child(scan_estimate_label)
 
-	scan_lock_label = UIArt.label("Other actions are unavailable until the scan finishes or you cancel it.", 30.0, Color("#6b4a00"))
-	scan_lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	scan_lock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	scan_lock_label.size = UIArt.px(Vector2(900, 100))
-	scan_lock_label.position = UIArt.px(Vector2(RING_CENTER.x - 450.0, 180.0))
-	scan_lock_label.visible = false
-	page.add_child(scan_lock_label)
 	return page
 
 
@@ -441,7 +433,7 @@ func _build_scan_confirmation() -> void:
 
 func _show_stats_page() -> void:
 	if is_scanning:
-		return
+		_cancel_full_scan()
 	_reset_scan_to_default()
 	stats_page.visible = true
 	scan_page.visible = false
@@ -661,7 +653,6 @@ func _refresh_scan_view() -> void:
 			_set_scan_button("begin_scan.png")
 			scan_button.disabled = count == 0
 			scan_button.modulate = Color(1, 1, 1, 0.5) if count == 0 else Color.WHITE
-	scan_lock_label.visible = scan_state == "running"
 
 
 func _set_scan_button(texture_name: String) -> void:
@@ -692,7 +683,6 @@ func _on_confirm_scan_pressed() -> void:
 	scan_state = "running"
 	scan_ring.set_progress(0.0)
 	ring_big_label.text = "0%"
-	_set_scan_lock(true)
 	_refresh_scan_view()
 
 

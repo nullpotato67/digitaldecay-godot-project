@@ -13,6 +13,7 @@ const SHAPES: Array[Input.CursorShape] = [
 	Input.CURSOR_DRAG,
 	Input.CURSOR_CAN_DROP,
 	Input.CURSOR_MOVE,
+	Input.CURSOR_FORBIDDEN,   # shown while dragging over places a file can't be dropped
 ]
 
 var _source: Image
