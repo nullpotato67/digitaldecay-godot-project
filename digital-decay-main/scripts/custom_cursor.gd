@@ -6,7 +6,7 @@ extends Node
 
 const CURSOR_PATH := "res://assets/final/cursor/Mouse.png"
 const HOTSPOT_ART := Vector2(4, 3)
-const CURSOR_SIZE: float = 0.5   # extra shrink on top of the art scale (~20 px wide at 1920x1080)
+const CURSOR_SIZE: float = 0.35   # extra shrink on top of the art scale (~14 px wide at 1920x1080)
 const SHAPES: Array[Input.CursorShape] = [
 	Input.CURSOR_ARROW,
 	Input.CURSOR_POINTING_HAND,
