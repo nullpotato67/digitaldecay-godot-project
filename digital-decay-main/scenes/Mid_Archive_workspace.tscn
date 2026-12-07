@@ -141,13 +141,13 @@ theme_override_font_sizes/font_size = 19
 autowrap_mode = 3
 vertical_alignment = 0
 
-[node name="ActionsRowTop" type="HBoxContainer" parent="InspectorUI"]
+[node name="ActionsRowTop" type="Control" parent="InspectorUI"]
 layout_mode = 1
 anchor_left = 0.06
 anchor_top = 0.73
 anchor_right = 0.95
 anchor_bottom = 0.83
-theme_override_constants/separation = 36
+mouse_filter = 2
 
 [node name="Verify" type="TextureButton" parent="InspectorUI/ActionsRowTop"]
 unique_name_in_owner = true
@@ -185,13 +185,13 @@ texture_focused = ExtResource("9_backup_button")
 ignore_texture_size = true
 stretch_mode = 0
 
-[node name="ActionsRowBottom" type="HBoxContainer" parent="InspectorUI"]
+[node name="ActionsRowBottom" type="Control" parent="InspectorUI"]
 layout_mode = 1
 anchor_left = 0.22
 anchor_top = 0.855
 anchor_right = 0.78
 anchor_bottom = 0.955
-theme_override_constants/separation = 36
+mouse_filter = 2
 
 [node name="Storage" type="TextureButton" parent="InspectorUI/ActionsRowBottom"]
 unique_name_in_owner = true

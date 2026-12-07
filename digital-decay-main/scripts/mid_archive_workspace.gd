@@ -29,7 +29,58 @@ const FILE_INSPECTOR_BACKGROUND = preload("res://assets/final/screens/midpanel/m
 var current_inspecting_file: FileItem
 var pending_delete_file: FileItem
 
+# --- Layout measured on ArchiveWorkspace_File_Ref.png (art px, panel-relative) ---
+const ART_ICON_RECT := Rect2(120, 276, 544, 685)
+const ART_VALUE_X: float = 1160.0
+const ART_VALUE_WIDTH: float = 900.0
+const ART_VALUE_CAP_TOPS: Array[float] = [351.0, 471.0, 593.0, 711.0, 833.0]
+const ART_DESCRIPTION_RECT := Rect2(140, 1092, 1917, 300)
+const ART_TEXT_EM: float = 63.0  # Inter: 46px cap height
+const ART_BUTTON_SIZE := Vector2(582, 189)
+const ART_BUTTON_POSITIONS := {
+	"Verify": Vector2(142, 1606),
+	"Repair": Vector2(841, 1606),
+	"CreateBackup": Vector2(1540, 1606),
+	"Storage": Vector2(492, 1885),
+	"Delete": Vector2(1190, 1885),
+}
+
+func _apply_art_layout():
+	var font_size := int(round(UIArt.px(ART_TEXT_EM)))
+	# Inter's cap top sits ~0.242 em below a Label's top edge.
+	var cap_offset := 0.242 * font_size
+	_place(file_icon, Rect2(UIArt.px(ART_ICON_RECT.position), UIArt.px(ART_ICON_RECT.size)))
+	var values: Array[Label] = [file_name_value, file_subject_value, file_size_value, file_created_value, file_received_value]
+	for i in range(values.size()):
+		var value := values[i]
+		value.add_theme_font_size_override("font_size", font_size)
+		value.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		value.clip_text = true
+		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_place(value, Rect2(UIArt.px(ART_VALUE_X), UIArt.px(ART_VALUE_CAP_TOPS[i]) - cap_offset, UIArt.px(ART_VALUE_WIDTH), font_size * 1.3))
+	file_description_label.add_theme_font_size_override("font_size", font_size)
+	_place(file_description_label, Rect2(
+		UIArt.px(ART_DESCRIPTION_RECT.position.x), UIArt.px(ART_DESCRIPTION_RECT.position.y) - cap_offset,
+		UIArt.px(ART_DESCRIPTION_RECT.size.x), UIArt.px(ART_DESCRIPTION_RECT.size.y)))
+	for row in [$InspectorUI/ActionsRowTop, $InspectorUI/ActionsRowBottom]:
+		_place(row, Rect2(Vector2.ZERO, Vector2.ZERO))
+	for button_name in ART_BUTTON_POSITIONS:
+		var button: TextureButton = get_node("%" + button_name) if button_name != "CreateBackup" else backup_button
+		_place(button, Rect2(UIArt.px(ART_BUTTON_POSITIONS[button_name]), UIArt.px(ART_BUTTON_SIZE)))
+		# Slight tint on hover so the art buttons feel clickable.
+		button.mouse_entered.connect(_on_action_button_hover.bind(button, true))
+		button.mouse_exited.connect(_on_action_button_hover.bind(button, false))
+
+func _on_action_button_hover(button: TextureButton, hovering: bool):
+	button.modulate = Color(0.88, 0.88, 1.0) if hovering and not button.disabled else Color.WHITE
+
+func _place(control: Control, rect: Rect2):
+	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	control.position = rect.position
+	control.size = rect.size
+
 func _ready():
+	_apply_art_layout()
 	reset_to_drop_zone()
 	
 	if verify_button:

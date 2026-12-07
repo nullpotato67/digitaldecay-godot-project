@@ -2,9 +2,9 @@ class_name UIArt
 extends RefCounted
 
 ## Shared helpers for placing exported artwork.
-## Art is exported at 4x from a 1150 x 647 frame, the game runs at 1920 x 1080,
-## so 1 art pixel = 1920 / 4600 screen pixels.
-const ART_SCALE: float = 1920.0 / 4600.0
+## Art is exported at 4608 x 2592 (2.4x), the game runs at 1920 x 1080,
+## so 1 art pixel = 1920 / 4608 screen pixels.
+const ART_SCALE: float = 1920.0 / 4608.0
 
 const FONT_REGULAR = preload("res://assets/fonts/Inter-Regular.otf")
 const FONT_MEDIUM = preload("res://assets/fonts/Inter-Medium.otf")
@@ -17,7 +17,7 @@ static func screen_size(texture: Texture2D) -> Vector2:
 	return texture.get_size() * ART_SCALE
 
 
-## Convert a position/size measured on the 4x art into screen pixels.
+## Convert a position/size measured on the art into screen pixels.
 static func px(value: Variant) -> Variant:
 	return value * ART_SCALE
 
@@ -46,7 +46,7 @@ static func texture_button(normal: Texture2D, hover: Texture2D = null, pressed: 
 	return button
 
 
-## art_font_px: the text height used in the 4x art (font size in art pixels).
+## art_font_px: the font size used in the art (font size in art pixels).
 static func label(text: String, art_font_px: float, color: Color, font: Font = FONT_REGULAR) -> Label:
 	var result := Label.new()
 	result.text = text

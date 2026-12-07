@@ -8,6 +8,9 @@ extends PanelContainer
 
 # Holds the FileItem Resource bound to this card
 var file_data: FileItem
+
+const INCOMING_NAME_FONT_SIZE: int = 14
+const INCOMING_NAME_WIDTH: float = 150.0
 var is_incoming_card: bool = false
 
 # Hover-to-see-last-verification state.
@@ -69,16 +72,21 @@ func _configure_layout():
 	if content_layout == null:
 		return
 	if is_incoming_card:
-		custom_minimum_size = Vector2(140, 210)
+		# Measured on IncomingFilesRef: cells 396 x 528, icons 280 x 352 (art px).
+		custom_minimum_size = UIArt.px(Vector2(396, 528))
 		content_layout.vertical = true
 		content_layout.alignment = BoxContainer.ALIGNMENT_BEGIN
-		content_layout.add_theme_constant_override("separation", 8)
-		file_icon.custom_minimum_size = Vector2(128, 128)
+		content_layout.add_theme_constant_override("separation", int(UIArt.px(24.0)))
+		file_icon.custom_minimum_size = UIArt.px(Vector2(280, 352))
 		file_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		file_name_label.add_theme_font_size_override("font_size", 14)
+		file_name_label.add_theme_font_size_override("font_size", INCOMING_NAME_FONT_SIZE)
+		file_name_label.add_theme_color_override("font_color", Color.WHITE)
+		file_name_label.add_theme_constant_override("line_spacing", -2)
 		file_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		file_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		file_name_label.custom_minimum_size.y = 38
+		file_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		file_name_label.clip_text = false
+		file_name_label.custom_minimum_size = Vector2(INCOMING_NAME_WIDTH, 0)
+		file_name_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		file_size_label.hide()
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -102,7 +110,7 @@ func update_card_ui():
 		return
 		
 	if file_name_label:
-		file_name_label.text = file_data.title
+		file_name_label.text = _two_line_name(file_data.title) if is_incoming_card else file_data.title
 		
 	if file_size_label:
 		if file_data.has_method("get_formatted_size"):
@@ -113,6 +121,27 @@ func update_card_ui():
 	# Normal / error / virus icon depending on the last verification.
 	if file_icon:
 		file_icon.texture = FileIcons.get_icon(file_data)
+
+
+## Long names become two lines with the middle cut out, like
+## "X-ray _and_electron" / "...adhesive_tape.pdf".
+func _two_line_name(full_name: String) -> String:
+	var font: Font = file_name_label.get_theme_font("font")
+	var fits := func(text: String) -> bool:
+		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, INCOMING_NAME_FONT_SIZE).x <= INCOMING_NAME_WIDTH
+	if fits.call(full_name):
+		return full_name
+	var head_length := 1
+	while head_length < full_name.length() and fits.call(full_name.substr(0, head_length + 1)):
+		head_length += 1
+	var head := full_name.substr(0, head_length)
+	var rest := full_name.substr(head_length)
+	if fits.call(rest):
+		return head + "\n" + rest
+	var tail_length := 1
+	while tail_length < rest.length() and fits.call("..." + rest.substr(rest.length() - tail_length - 1)):
+		tail_length += 1
+	return head + "\n..." + rest.substr(rest.length() - tail_length)
 
 
 func _on_file_display_changed(file: FileItem) -> void:

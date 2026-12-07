@@ -16,10 +16,10 @@
 [ext_resource type="Script" uid="uid://d11evgae4m02l" path="res://scripts/day2_blizzard_event.gd" id="14_blizzard"]
 
 [sub_resource type="StyleBoxTexture" id="LeftPanelSkin"]
-content_margin_left = 20.0
-content_margin_top = 92.0
-content_margin_right = 20.0
-content_margin_bottom = 12.0
+content_margin_left = 24.0
+content_margin_top = 98.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
 texture = ExtResource("12_left_panel")
 
 [sub_resource type="StyleBoxEmpty" id="TransparentPanel"]
@@ -50,28 +50,35 @@ mouse_filter = 2
 texture = ExtResource("11_background")
 expand_mode = 1
 
-[node name="RootLayout" type="VBoxContainer" parent="."]
+[node name="RootLayout" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 42.0
-offset_top = 90.0
-offset_right = -42.0
-offset_bottom = -84.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 20
+mouse_filter = 2
 
-[node name="MainLayout" type="HBoxContainer" parent="RootLayout"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 10
+[node name="MainLayout" type="Control" parent="RootLayout"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="LeftPanel" type="PanelContainer" parent="RootLayout/MainLayout"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.405
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -932.92
+offset_top = -460.0
+offset_right = -557.92
+offset_bottom = 460.0
 theme_override_styles/panel = SubResource("LeftPanelSkin")
 
 [node name="Left_IncomingFilesPanel" parent="RootLayout/MainLayout/LeftPanel" instance=ExtResource("1_jyhfs")]
@@ -79,17 +86,32 @@ layout_mode = 2
 file_card_scene = ExtResource("2_tbgi4")
 
 [node name="MidPanel" type="PanelContainer" parent="RootLayout/MainLayout"]
-layout_mode = 2
-size_flags_horizontal = 3
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -558.33
+offset_top = -460.0
+offset_right = 364.17
+offset_bottom = 460.0
 theme_override_styles/panel = SubResource("TransparentPanel")
 
 [node name="ArchiveWorkspace" parent="RootLayout/MainLayout/MidPanel" instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 
 [node name="RightPanel" type="PanelContainer" parent="RootLayout/MainLayout"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.583
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 391.67
+offset_top = -460.0
+offset_right = 928.75
+offset_bottom = 460.0
 theme_override_styles/panel = SubResource("RightPanelSkin")
 
 [node name="StorageNetworkPanel" parent="RootLayout/MainLayout/RightPanel" instance=ExtResource("4_tefeu")]
