@@ -66,6 +66,8 @@ var open_back_button: TextureButton
 var open_grid: GridContainer
 var shown_state: int = -1         # index into DRIVE_IDS (expanded folder)
 var slide_tween: Tween
+var folder_clip: Control                  # folders never draw below FOLDER_BOTTOM
+var pending_layer_textures: Dictionary = {}   # drive -> Texture2D swapped in when its slide ends
 
 
 func _build_folder_art() -> void:
@@ -76,6 +78,13 @@ func _build_folder_art() -> void:
 	add_child(art_root)
 	art_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art_root.gui_input.connect(_on_art_gui_input)
+	folder_clip = Control.new()
+	folder_clip.name = "FolderClip"
+	folder_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	folder_clip.clip_contents = true
+	folder_clip.anchor_right = 1.0
+	folder_clip.offset_bottom = UIArt.px(FOLDER_BOTTOM)
+	art_root.add_child(folder_clip)
 
 	for state in range(DRIVE_IDS.size()):
 		var textures: Array = []
@@ -92,7 +101,7 @@ func _build_folder_art() -> void:
 		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		rect.stretch_mode = TextureRect.STRETCH_SCALE
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art_root.add_child(rect)
+		folder_clip.add_child(rect)
 		drive_layers.append(rect)
 		_build_lock_badge(rect)
 
@@ -271,6 +280,11 @@ func _show_state(state: int, animate: bool = true) -> void:
 	shown_state = state
 	if slide_tween and slide_tween.is_running():
 		slide_tween.kill()
+	# A cut-short slide must still finish its texture swaps, or a tall folder
+	# image would be left hanging below the stack.
+	for pending_drive in pending_layer_textures.keys():
+		_set_layer_texture(drive_layers[pending_drive], pending_layer_textures[pending_drive])
+	pending_layer_textures.clear()
 	var tops: Array = state_tops[state]
 	if animate and previous >= 0:
 		slide_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -285,7 +299,8 @@ func _show_state(state: int, animate: bool = true) -> void:
 			if growing:
 				_set_layer_texture(rect, texture)
 			else:
-				slide_tween.tween_callback(_set_layer_texture.bind(rect, texture)).set_delay(SLIDE_SECONDS)
+				pending_layer_textures[drive] = texture
+				slide_tween.tween_callback(_apply_pending_texture.bind(drive)).set_delay(SLIDE_SECONDS)
 			slide_tween.tween_property(rect, "position", target, SLIDE_SECONDS)
 		else:
 			_set_layer_texture(rect, texture)
@@ -301,6 +316,12 @@ func _show_state(state: int, animate: bool = true) -> void:
 		create_tween().tween_property(capacity_root, "modulate:a", 1.0, FADE_SECONDS).set_delay(SLIDE_SECONDS * 0.4)
 	else:
 		capacity_root.modulate.a = 1.0
+
+
+func _apply_pending_texture(drive: int) -> void:
+	if pending_layer_textures.has(drive):
+		_set_layer_texture(drive_layers[drive], pending_layer_textures[drive])
+		pending_layer_textures.erase(drive)
 
 
 func _set_layer_texture(rect: TextureRect, texture: Texture2D) -> void:
