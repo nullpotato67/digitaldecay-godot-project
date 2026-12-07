@@ -4,7 +4,7 @@ extends WidgetPopup
 ## days draw from a shuffled deck so the same edition never repeats back to back.
 
 const CARD_ART := Vector2(880, 1212)
-const CARD_POSITION_ART := Vector2(2920, 1212)   # left 730 / top 303 in the 1152 reference
+const CARD_POSITION_ART := Vector2(3313, 1212)   # centred over the news icon (x 3753)
 const STORM_EDITION = preload("res://assets/final/widgets/news/NewsWeather02.png")
 const EDITIONS: Array[Texture2D] = [
 	preload("res://assets/final/widgets/news/NewsWeather01.png"),

@@ -1,8 +1,7 @@
 extends Control
 
 ## Menu bar at the bottom of the desk (art y 2447-2592). Buttons are 44x34 hit
-## areas from the WidgetOpen reference: hover rgba(255,255,255,.10), active
-## (its widget open) .18. Mail switches to the Mail_Button_Unread art (red dot) while there is unread mail.
+## areas from the WidgetOpen reference, with no hover highlight. Mail switches to the Mail_Button_Unread art (red dot) while there is unread mail.
 ## Only one widget is open at a time; clicking the desk closes it.
 
 const BAR_TOP_ART: float = 2447.0
@@ -10,8 +9,6 @@ const BAR_TOP_COLOR := Color8(30, 38, 72)
 const BAR_BOTTOM_COLOR := Color8(18, 21, 42)
 const HIT_SIZE_ART := Vector2(176, 136)
 const HIT_TOP_ART: float = 2452.0
-const HOVER_FILL := Color(1, 1, 1, 0.10)
-const ACTIVE_FILL := Color(1, 1, 1, 0.18)
 const CLOCK_RIGHT_ART: float = 4538.0
 const CLOCK_CAP_TOP_ART: float = 2494.0
 const CLOCK_FONT_ART: float = 63.0
@@ -39,16 +36,9 @@ class HitArea extends Button:
 		var empty := StyleBoxEmpty.new()
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(state, empty)
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
 
 	func _draw() -> void:
-		var fill := Color(1, 1, 1, 0.18) if active else (Color(1, 1, 1, 0.10) if is_hovered() else Color(0, 0, 0, 0))
-		if fill.a > 0.0:
-			var box := StyleBoxFlat.new()
-			box.bg_color = fill
-			box.set_corner_radius_all(int(size.y * 8.0 / 34.0))
-			draw_style_box(box, Rect2(Vector2.ZERO, size))
+		pass   # no hover / active highlight
 
 
 var hit_areas: Dictionary = {}

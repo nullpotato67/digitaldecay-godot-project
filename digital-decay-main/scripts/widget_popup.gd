@@ -53,7 +53,7 @@ func _build_card() -> void:
 
 ## transform-origin of the card, in art px relative to the card.
 func _pivot_art() -> Vector2:
-	return Vector2(832, 1308)
+	return Vector2(440, 1308)   # bottom centre: grows out of the icon below
 
 
 var _base_position: Vector2

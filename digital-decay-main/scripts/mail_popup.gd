@@ -7,7 +7,7 @@ extends WidgetPopup
 signal unread_state_changed(has_unread: bool)
 
 const CARD_ART := Vector2(880, 1212)
-const CARD_POSITION_ART := Vector2(2700, 1212)   # left 675 / top 303 in the 1152 reference
+const CARD_POSITION_ART := Vector2(3095, 1212)   # centred over the mail icon (x 3535)
 const ROOT := "res://assets/final/widgets/mail/"
 const INBOX_BACKGROUND = preload("res://assets/final/widgets/mail/Email_bg.png")
 const READING_BACKGROUND = preload("res://assets/final/widgets/mail/EmailOpen_bg.png")

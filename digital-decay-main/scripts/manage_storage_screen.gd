@@ -26,6 +26,10 @@ const CLOSE_RADIUS: float = 25.0
 const TAB_STATS_POS := Vector2(1062, 27)
 const TAB_SCAN_POS := Vector2(1404, 27)
 const TAB_SCAN_SELECTED_POS := Vector2(1405, 29)
+const TAB_STATS_PILL := Rect2(1062, 27, 336, 80)    # white box behind the selected tab
+const TAB_SCAN_PILL := Rect2(1405, 29, 404, 76)
+const TAB_PILL_COLOR := Color8(245, 241, 253)
+const TAB_GLIDE_SECONDS: float = 0.3
 const TAB_STATS_UNSELECTED_POS := Vector2(1058, 29)
 
 # Storage Stats
@@ -100,6 +104,8 @@ var selected_drive: StorageItemCard
 var window: Control
 var close_dot: CloseDot
 var tab_stats_button: TextureButton
+var tab_pill: Panel
+var tab_pill_tween: Tween
 var tab_scan_button: TextureButton
 var stats_page: Control
 var scan_page: Control
@@ -225,10 +231,24 @@ func _build_interface() -> void:
 	window.add_child(scan_page)
 
 	# Header controls (shared by both pages).
-	tab_stats_button = _art_button("tab_stats_selected.png", TAB_STATS_POS)
+	# Tabs: text-only art as buttons (no hover effect) over a white pill that
+	# glides to the selected tab.
+	tab_pill = Panel.new()
+	var pill_style := StyleBoxFlat.new()
+	pill_style.bg_color = TAB_PILL_COLOR
+	pill_style.set_corner_radius_all(int(round(UIArt.px(14.0))))
+	pill_style.anti_aliasing = true
+	tab_pill.add_theme_stylebox_override("panel", pill_style)
+	tab_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab_pill.position = UIArt.px(TAB_STATS_PILL.position)
+	tab_pill.size = UIArt.px(TAB_STATS_PILL.size)
+	window.add_child(tab_pill)
+	tab_stats_button = UIArt.texture_button(load(ROOT + "tab_stats.png"))
+	tab_stats_button.position = UIArt.px(TAB_STATS_UNSELECTED_POS)
 	tab_stats_button.pressed.connect(_show_stats_page)
 	window.add_child(tab_stats_button)
-	tab_scan_button = _art_button("tab_scan.png", TAB_SCAN_POS)
+	tab_scan_button = UIArt.texture_button(load(ROOT + "tab_scan.png"))
+	tab_scan_button.position = UIArt.px(TAB_SCAN_POS)
 	tab_scan_button.pressed.connect(_show_scan_page)
 	window.add_child(tab_scan_button)
 	close_dot = CloseDot.new()
@@ -720,9 +740,16 @@ func _set_scan_lock(locked: bool) -> void:
 
 
 func _update_tabs() -> void:
-	var stats_selected := stats_page.visible
-	_set_button_art(tab_stats_button, "tab_stats_selected.png" if stats_selected else "tab_stats.png", TAB_STATS_POS if stats_selected else TAB_STATS_UNSELECTED_POS)
-	_set_button_art(tab_scan_button, "tab_scan.png" if stats_selected else "tab_scan_selected.png", TAB_SCAN_POS if stats_selected else TAB_SCAN_SELECTED_POS)
+	var target: Rect2 = TAB_STATS_PILL if stats_page.visible else TAB_SCAN_PILL
+	if tab_pill_tween:
+		tab_pill_tween.kill()
+	if not visible:
+		tab_pill.position = UIArt.px(target.position)
+		tab_pill.size = UIArt.px(target.size)
+		return
+	tab_pill_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tab_pill_tween.tween_property(tab_pill, "position", UIArt.px(target.position), TAB_GLIDE_SECONDS)
+	tab_pill_tween.tween_property(tab_pill, "size", UIArt.px(target.size), TAB_GLIDE_SECONDS)
 
 
 # --- Helpers -----------------------------------------------------------------
