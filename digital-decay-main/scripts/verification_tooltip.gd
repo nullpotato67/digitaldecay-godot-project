@@ -4,28 +4,33 @@ extends CanvasLayer
 ## Shows a file's LAST verification result (snapshot) when a file card is
 ## hovered for HOVER_DELAY seconds. Values are frozen at verification time;
 ## the player must verify again to see the file's current state.
+## Art: VerifiedFilesStatsHover, drawn at the same scale as every other image
+## (UIArt.ART_SCALE). All layout constants below are in art px.
 
 const HOVER_DELAY: float = 2.0
 const MOUSE_OFFSET := Vector2(18, 18)
 const SCREEN_MARGIN: float = 12.0
 
-const BG_COLOR := Color(0.957, 0.945, 0.992, 0.97)
-const BORDER_COLOR := Color(1, 1, 1, 0.9)
-const TEXT_COLOR := Color("#191824")
-const MUTED_TEXT := Color("#686576")
-const ACCENT := Color("#5b5cf6")
-const GOOD_COLOR := Color("#2f9e6b")
-const WARN_COLOR := Color("#d08a12")
-const BAD_COLOR := Color("#d23a5f")
+const BACKGROUND = preload("res://assets/final/hover/FileStatsHover_bg.png")
+const ICON_ROOT := "res://assets/final/hover/FileIcon_"
+# The background has a 16 px shadow margin around the 401 x 430 card.
+const CARD_OFFSET := Vector2(16, 16)
+const ICON_POSITION := Vector2(26, 24)
+const TITLE_RECT := Rect2(108, 20, 265, 95)
+const VALUE_RIGHT_X: float = 372.0
+const VALUE_CAP_TOPS: Array[float] = [131.0, 174.0, 217.0, 259.0, 303.0, 345.0, 388.0]
+const VALUE_FONT_SIZE: int = 22
+const TITLE_FONT_SIZE: int = 20
 
-var _panel: PanelContainer
+const TEXT_COLOR := Color.WHITE
+const LOW_COLOR := Color("#75ff20")
+const MODERATE_COLOR := Color("#ffcb20")
+const HIGH_COLOR := Color("#ff434c")
+
+var _panel: TextureRect
+var _icon: TextureRect
 var _title_label: Label
-var _integrity_value: Label
-var _format_value: Label
-var _backups_value: Label
-var _verified_value: Label
-var _threats_value: Label
-var _risk_value: Label
+var _value_labels: Array[Label] = []
 var _owner: Control = null
 
 
@@ -39,18 +44,20 @@ func show_for(file: FileItem, card: Control) -> void:
 	if file == null or not file.has_verification_snapshot:
 		return
 	_owner = card
+	_icon.texture = load(_icon_path(file))
 	_title_label.text = file.title
-	_integrity_value.text = "%.0f%%" % file.snapshot_integrity
-	_integrity_value.add_theme_color_override("font_color", _integrity_color(file.snapshot_integrity))
-	_format_value.text = file.snapshot_format_status if not file.snapshot_format_status.is_empty() else "—"
-	_format_value.add_theme_color_override("font_color", WARN_COLOR if file.snapshot_format_status == "Unsupported" else TEXT_COLOR)
-	_backups_value.text = str(file.snapshot_backups)
-	_verified_value.text = _days_ago_text(file.snapshot_day)
-	_threats_value.text = "1 Found" if file.snapshot_threat_detected else "None"
-	_threats_value.add_theme_color_override("font_color", BAD_COLOR if file.snapshot_threat_detected else TEXT_COLOR)
-	_risk_value.text = "%s Risk" % file.snapshot_risk
-	_risk_value.add_theme_color_override("font_color", _risk_color(file.snapshot_risk))
-	_panel.reset_size()
+	var values := [
+		"%.0f%%" % file.snapshot_integrity,
+		file.snapshot_format_status if not file.snapshot_format_status.is_empty() else "—",
+		str(file.snapshot_backups),
+		_last_verified_text(file),
+		"1 Found" if file.snapshot_threat_detected else "None",
+		"%s risk" % file.snapshot_risk,
+		GameBalance.storage_name(file.stored_location) if not file.stored_location.is_empty() else "Incoming Files",
+	]
+	for i in range(_value_labels.size()):
+		_value_labels[i].text = values[i]
+	_value_labels[5].add_theme_color_override("font_color", _risk_color(file.snapshot_risk))
 	_panel.show()
 	_place_near_mouse()
 
@@ -78,108 +85,86 @@ func _process(_delta: float) -> void:
 func _place_near_mouse() -> void:
 	var viewport_size := _panel.get_viewport_rect().size
 	var mouse := _panel.get_viewport().get_mouse_position()
-	var panel_size := _panel.get_combined_minimum_size()
-	var pos := mouse + MOUSE_OFFSET
+	var panel_size := _panel.size
+	var card_offset: Vector2 = UIArt.px(CARD_OFFSET)
+	var pos := mouse + MOUSE_OFFSET - card_offset
 	# Flip to the other side of the cursor near the right/bottom edges.
 	if pos.x + panel_size.x > viewport_size.x - SCREEN_MARGIN:
-		pos.x = mouse.x - MOUSE_OFFSET.x - panel_size.x
+		pos.x = mouse.x - MOUSE_OFFSET.x - panel_size.x + card_offset.x
 	if pos.y + panel_size.y > viewport_size.y - SCREEN_MARGIN:
-		pos.y = mouse.y - MOUSE_OFFSET.y - panel_size.y
-	pos.x = clampf(pos.x, SCREEN_MARGIN, maxf(SCREEN_MARGIN, viewport_size.x - panel_size.x - SCREEN_MARGIN))
-	pos.y = clampf(pos.y, SCREEN_MARGIN, maxf(SCREEN_MARGIN, viewport_size.y - panel_size.y - SCREEN_MARGIN))
+		pos.y = mouse.y - MOUSE_OFFSET.y - panel_size.y + card_offset.y
+	pos.x = clampf(pos.x, 0.0, maxf(0.0, viewport_size.x - panel_size.x))
+	pos.y = clampf(pos.y, 0.0, maxf(0.0, viewport_size.y - panel_size.y))
 	_panel.position = pos
 
 
-func _days_ago_text(day: int) -> String:
-	var diff := GameCalendar.current_day - day
+func _icon_path(file: FileItem) -> String:
+	if file.snapshot_threat_detected:
+		return ICON_ROOT + "Virus_verifiedhover.png"
+	var asset: String = FileIcons.KIND_TO_ASSET.get(file.icon_kind, "Text")
+	var error := file.snapshot_risk == GameBalance.RISK_MODERATE or file.snapshot_risk == GameBalance.RISK_HIGH
+	return ICON_ROOT + asset + ("_Error" if error else "") + "_verifiedhover.png"
+
+
+func _last_verified_text(file: FileItem) -> String:
+	var diff := GameCalendar.current_day - file.snapshot_day
 	if diff <= 0:
-		return "Day %d (today)" % day
+		return "Today"
 	if diff == 1:
-		return "Day %d (1 day ago)" % day
-	return "Day %d (%d days ago)" % [day, diff]
+		return "Yesterday"
+	return "%d days ago" % diff
 
 
 func _risk_color(risk: String) -> Color:
 	match risk:
 		GameBalance.RISK_HIGH:
-			return BAD_COLOR
+			return HIGH_COLOR
 		GameBalance.RISK_MODERATE:
-			return WARN_COLOR
-	return GOOD_COLOR
-
-
-func _integrity_color(value: float) -> Color:
-	if value < 75.0:
-		return BAD_COLOR
-	if value < 90.0:
-		return WARN_COLOR
-	return GOOD_COLOR
+			return MODERATE_COLOR
+	return LOW_COLOR
 
 
 func _build() -> void:
-	_panel = PanelContainer.new()
+	_panel = TextureRect.new()
 	_panel.name = "VerificationTooltipPanel"
+	_panel.texture = BACKGROUND
+	_panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_panel.stretch_mode = TextureRect.STRETCH_SCALE
+	_panel.size = UIArt.screen_size(BACKGROUND)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = BG_COLOR
-	style.border_color = BORDER_COLOR
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
-	style.shadow_color = Color(0.10, 0.06, 0.25, 0.28)
-	style.shadow_size = 14
-	style.shadow_offset = Vector2(0, 4)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	_panel.add_theme_stylebox_override("panel", style)
 	add_child(_panel)
 
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_child(column)
+	_icon = TextureRect.new()
+	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	_icon.position = UIArt.px(CARD_OFFSET + ICON_POSITION)
+	_icon.size = UIArt.px(Vector2(69, 87))
+	_panel.add_child(_icon)
 
-	var header := _label("Last Verification Result", 12, ACCENT)
-	column.add_child(header)
-	_title_label = _label("", 15, TEXT_COLOR)
-	_title_label.custom_minimum_size.x = 260
+	_title_label = _label(TITLE_FONT_SIZE, UIArt.FONT_BOLD)
+	_title_label.position = UIArt.px(CARD_OFFSET + TITLE_RECT.position)
+	_title_label.size = UIArt.px(TITLE_RECT.size)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	column.add_child(_title_label)
+	_title_label.max_lines_visible = 2
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_panel.add_child(_title_label)
 
-	var separator := HSeparator.new()
-	separator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(separator)
-
-	_integrity_value = _add_row(column, "Integrity")
-	_format_value = _add_row(column, "Format")
-	_backups_value = _add_row(column, "Backups")
-	_verified_value = _add_row(column, "Last Verified")
-	_threats_value = _add_row(column, "Threats Detected")
-	_risk_value = _add_row(column, "Risk Status")
-
-	var footer := _label("Verify again to see current status.", 11, MUTED_TEXT)
-	column.add_child(footer)
+	for i in range(VALUE_CAP_TOPS.size()):
+		var value := _label(VALUE_FONT_SIZE, UIArt.FONT_BOLD if i == 5 else UIArt.FONT_REGULAR)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.size = UIArt.px(Vector2(220, VALUE_FONT_SIZE * 1.3))
+		value.position = UIArt.px(CARD_OFFSET + Vector2(VALUE_RIGHT_X - 220.0, VALUE_CAP_TOPS[i] - 0.242 * VALUE_FONT_SIZE))
+		_panel.add_child(value)
+		_value_labels.append(value)
 
 
-func _add_row(parent: VBoxContainer, title: String) -> Label:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 16)
-	var title_label := _label(title, 13, MUTED_TEXT)
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title_label)
-	var value := _label("", 13, TEXT_COLOR)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
-	parent.add_child(row)
-	return value
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
+func _label(font_size: int, font: Font) -> Label:
 	var label := Label.new()
-	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", maxi(int(round(font_size * UIArt.ART_SCALE)), 6))
+	label.add_theme_color_override("font_color", TEXT_COLOR)
 	return label
