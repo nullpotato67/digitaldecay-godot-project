@@ -22,6 +22,7 @@ GameCalendar="*res://scripts/game_calendar.gd"
 DebugConsole="*res://scenes/debug_console.tscn"
 VerificationTooltip="*res://scripts/verification_tooltip.gd"
 CustomCursor="*res://scripts/custom_cursor.gd"
+UISounds="*res://scripts/ui_sounds.gd"
 
 [display]
 
