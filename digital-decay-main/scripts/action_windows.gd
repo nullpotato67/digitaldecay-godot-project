@@ -18,7 +18,7 @@ const RESULT := Vector2(2005, 817)
 const MARGIN := Vector2(24, 24)
 
 const TEXT_DARK := Color("#1d1d24")
-const TEXT_LINK := Color("#797bf4")
+const TEXT_LINK := Color("#585df6")
 const TEXT_WARN := Color("#e0103a")
 
 # Buttons
@@ -32,7 +32,9 @@ const PROGRESS_POS := Vector2(84, 377)
 const PROGRESS_SIZE := Vector2(1812, 79)
 const PROGRESS_TRACK_COLOR := Color8(184, 178, 206)
 const PROGRESS_FILL_COLOR := Color8(88, 93, 246)
-const DETAILS_LINK_RECT := Rect2(1579, 514, 326, 34)
+# "Show details  >": right edge lines up with the end of the progress bar (84 + 1812).
+const DETAILS_LINK_RECT := Rect2(1896 - 360, 514, 360, 34)
+const DETAILS_FONT_ART: float = 47.0
 const DETAILS_TEXT_RECT := Rect2(90, 580, 1400, 210)
 # Drive rows (Storage / Backup select)
 const ROW_X: float = 109.0
@@ -55,7 +57,6 @@ const CLOSE_LARGE := Vector2(2274, 73)
 const CLOSE_RADIUS: float = 33.0
 
 # Backgrounds that already have "Show details >" painted in.
-const DETAILS_BAKED: Array[String] = ["verify_done", "backup_progress", "backup_done", "delete_progress", "delete_done"]
 
 
 class CloseDot extends Control:
@@ -310,7 +311,7 @@ func _on_repair_progress_done() -> void:
 	# Full bar + Continue, then the result.
 	_show_window("repair_progress", SMALL)
 	_add_progress(1.0)
-	_add_details_link(DETAILS_LINK_RECT, false)
+	_add_details_link(DETAILS_LINK_RECT, true)
 	_add_button("btn_continue.png", SMALL_BUTTON, _show_repair_result)
 
 
@@ -376,7 +377,7 @@ func _begin(action: String, file: FileItem) -> void:
 func _run_progress(background_name: String, action: String, drive_id: String, lines: Array, on_done: Callable) -> void:
 	_show_window(background_name, SMALL)
 	_add_progress(0.0)
-	_add_details_link(DETAILS_LINK_RECT, not DETAILS_BAKED.has(background_name))
+	_add_details_link(DETAILS_LINK_RECT, true)
 	_add_button("btn_cancel.png", SMALL_BUTTON, _on_cancel_pressed)
 	details_lines.clear()
 	var duration := GameBalance.action_seconds(action, current_file.get_size_mb(), drive_id)
@@ -396,7 +397,7 @@ func _on_progress_finished(on_done: Callable) -> void:
 func _show_finished(background_name: String) -> void:
 	_show_window(background_name, SMALL)
 	_add_progress(1.0)
-	_add_details_link(DETAILS_LINK_RECT, not DETAILS_BAKED.has(background_name))
+	_add_details_link(DETAILS_LINK_RECT, true)
 	_add_button("btn_finish.png", SMALL_BUTTON, close)
 
 
@@ -462,15 +463,16 @@ func _add_progress(ratio: float) -> void:
 	track.position = UIArt.px(PROGRESS_POS)
 	track.size = UIArt.px(PROGRESS_SIZE)
 	content.add_child(track)
-	progress_fill = _pill(PROGRESS_FILL_COLOR)
+	progress_fill = _pill(PROGRESS_FILL_COLOR, 1.0)
 	progress_fill.position = track.position
 	content.add_child(progress_fill)
 	_set_progress(ratio)
 
 
-func _pill(color: Color) -> Panel:
+func _pill(color: Color, grow: float = 0.0) -> Panel:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
+	style.set_expand_margin_all(grow)
 	style.set_corner_radius_all(int(ceil(UIArt.px(PROGRESS_SIZE.y) * 0.5)))
 	style.anti_aliasing = true
 	var pill := Panel.new()
@@ -496,8 +498,7 @@ func _add_details_link(rect: Rect2, draw_text: bool) -> void:
 	link.size = UIArt.px(rect.size) + Vector2(8, 8)
 	link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if draw_text:
-		var text := _cap_label("Show details  >", 36.0, TEXT_LINK, UIArt.font_regular(), rect.position, rect.size.x)
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var text := _cap_label("Show details  >", DETAILS_FONT_ART, TEXT_LINK, UIArt.font_regular(), Vector2(rect.end.x, rect.position.y), rect.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
 		content.add_child(text)
 	content.add_child(link)
 	details_label = UIArt.label("\n".join(details_lines), 30.0, TEXT_DARK.lightened(0.25))
