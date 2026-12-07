@@ -5,9 +5,10 @@ extends Node
 ##   drag_start  - a drag (e.g. a file card) begins
 ##   drag_end    - the drag is dropped or cancelled
 
-const CLICK = preload("res://assets/audio/sfx/click.wav")
-const DRAG_START = preload("res://assets/audio/sfx/drag_start.wav")
-const DRAG_END = preload("res://assets/audio/sfx/drag_end.wav")
+# Loaded at runtime (not preloaded) so this autoload compiles on a fresh checkout.
+var CLICK: AudioStream
+var DRAG_START: AudioStream
+var DRAG_END: AudioStream
 const VOLUME_DB: float = -6.0
 const VOICES: int = 4   # lets quick repeated clicks overlap
 
@@ -17,6 +18,9 @@ var _next: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	CLICK = load("res://assets/audio/sfx/click.wav")
+	DRAG_START = load("res://assets/audio/sfx/drag_start.wav")
+	DRAG_END = load("res://assets/audio/sfx/drag_end.wav")
 	for i in range(VOICES):
 		var player := AudioStreamPlayer.new()
 		player.volume_db = VOLUME_DB
@@ -37,7 +41,7 @@ func _notification(what: int) -> void:
 
 
 func play(stream: AudioStream) -> void:
-	if _players.is_empty():
+	if _players.is_empty() or stream == null:
 		return
 	var player := _players[_next]
 	_next = (_next + 1) % _players.size()
