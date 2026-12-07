@@ -287,10 +287,12 @@ func _build_weekly_report() -> void:
 	var subject_counts := {}
 	var storage_counts := {}
 	var archived_count := 0
+	var integrity_total := 0.0
 	for file in weekly_library:
 		if not registered_files.has(file) or file.stored_location.is_empty():
 			continue
 		archived_count += 1
+		integrity_total += file.integrity
 		var subject := file.subject if not file.subject.is_empty() else file.file_type.capitalize()
 		subject_counts[subject] = int(subject_counts.get(subject, 0)) + 1
 		storage_counts[file.stored_location] = int(storage_counts.get(file.stored_location, 0)) + 1
@@ -298,6 +300,7 @@ func _build_weekly_report() -> void:
 	last_weekly_report = {
 		"archived": archived_count,
 		"discarded": weekly_deleted_count + pending_files.size(),
+		"integrity": ("%.0f%%" % (integrity_total / archived_count)) if archived_count > 0 else "—",
 		"subject": _most_common_key(subject_counts) if not subject_counts.is_empty() else "None",
 		"storage": STORAGE_DISPLAY_NAMES.get(most_used_id, "None"),
 	}

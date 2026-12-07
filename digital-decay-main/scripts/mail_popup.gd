@@ -34,12 +34,12 @@ const READING_WIDTH: float = 740.0
 const READING_BOTTOM_MARGIN: float = 56.0
 const SLIDE_TIME: float = 0.38
 
-# Weekly report values on Vector_Open (its 185 px canvas, scaled x4 to 740 art px).
+# Weekly report values on Vector_Open (740 px wide): left edge after each label, cap top.
 const WEEKLY_REPORT_VALUE_POSITIONS: Array[Vector2] = [
-	Vector2(296, 536), Vector2(392, 576), Vector2(280, 612), Vector2(296, 652)
+	Vector2(300, 537), Vector2(393, 575), Vector2(323, 614), Vector2(283, 652), Vector2(298, 690)
 ]
-const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "subject", "storage"]
-const WEEKLY_REPORT_FONT_ART: float = 33.0
+const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "integrity", "subject", "storage"]
+const WEEKLY_REPORT_FONT_ART: float = 32.0
 
 var read_status: Array[bool] = [false, false, false, false, false, false, false]
 var available_email_numbers: Array[int] = [1, 2, 3]
