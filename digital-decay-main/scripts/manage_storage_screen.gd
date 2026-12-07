@@ -268,7 +268,7 @@ func _build_stats_page() -> Control:
 		page.add_child(size_label)
 		side_size_labels.append(size_label)
 
-	used_label = _cap_label(33.0, TEXT_DARK, UIArt.FONT_REGULAR, USED_TEXT_RIGHT, 900.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	used_label = _cap_label(33.0, TEXT_DARK, UIArt.font_regular(), USED_TEXT_RIGHT, 900.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	page.add_child(used_label)
 
 	page.add_child(_art_rect("bar_base.png", BAR_POS))
@@ -280,7 +280,7 @@ func _build_stats_page() -> Control:
 	page.add_child(bar_fill)
 
 	for position_art in METRIC_POSITIONS:
-		var metric := _cap_label(72.0, TEXT_DARK, UIArt.FONT_BOLD, position_art, 600.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var metric := _cap_label(72.0, TEXT_DARK, UIArt.font_bold(), position_art, 600.0, HORIZONTAL_ALIGNMENT_LEFT)
 		page.add_child(metric)
 		metric_labels.append(metric)
 

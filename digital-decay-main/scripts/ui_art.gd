@@ -6,10 +6,26 @@ extends RefCounted
 ## so 1 art pixel = 1920 / 4608 screen pixels.
 const ART_SCALE: float = 1920.0 / 4608.0
 
-const FONT_REGULAR = preload("res://assets/fonts/Inter-Regular.otf")
-const FONT_MEDIUM = preload("res://assets/fonts/Inter-Medium.otf")
-const FONT_SEMIBOLD = preload("res://assets/fonts/Inter-SemiBold.otf")
-const FONT_BOLD = preload("res://assets/fonts/Inter-Bold.otf")
+## Fonts are loaded on first use (not preloaded) so this script also compiles
+## when an autoload uses it before the editor has imported the fonts.
+static var _fonts: Dictionary = {}
+
+static func _font(weight: String) -> Font:
+	if not _fonts.has(weight):
+		_fonts[weight] = load("res://assets/fonts/Inter-%s.otf" % weight)
+	return _fonts[weight]
+
+static func font_regular() -> Font:
+	return _font("Regular")
+
+static func font_medium() -> Font:
+	return _font("Medium")
+
+static func font_semibold() -> Font:
+	return _font("SemiBold")
+
+static func font_bold() -> Font:
+	return _font("Bold")
 
 
 ## Size of a texture on screen.
@@ -47,7 +63,9 @@ static func texture_button(normal: Texture2D, hover: Texture2D = null, pressed: 
 
 
 ## art_font_px: the font size used in the art (font size in art pixels).
-static func label(text: String, art_font_px: float, color: Color, font: Font = FONT_REGULAR) -> Label:
+static func label(text: String, art_font_px: float, color: Color, font: Font = null) -> Label:
+	if font == null:
+		font = font_regular()
 	var result := Label.new()
 	result.text = text
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE

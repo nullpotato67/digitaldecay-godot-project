@@ -161,7 +161,7 @@ func _build_lock_badge(layer: TextureRect) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.visible = false
 	layer.add_child(row)
-	var label := UIArt.label("", 34.0, Color.WHITE, UIArt.FONT_SEMIBOLD)
+	var label := UIArt.label("", 34.0, Color.WHITE, UIArt.font_semibold())
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.size = UIArt.px(Vector2(700, 80))

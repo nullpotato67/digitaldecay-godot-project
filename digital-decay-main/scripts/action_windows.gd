@@ -114,7 +114,7 @@ func open_backup(file: FileItem, drive_cards: Array[StorageItemCard]) -> void:
 func open_repair(file: FileItem) -> void:
 	_begin("repair", file)
 	_show_window("repair_ask", LARGE)
-	var name_label := _cap_label(file.title, 50.0, TEXT_DARK, UIArt.FONT_REGULAR, REPAIR_FILE_POS, 1700.0)
+	var name_label := _cap_label(file.title, 50.0, TEXT_DARK, UIArt.font_regular(), REPAIR_FILE_POS, 1700.0)
 	content.add_child(name_label)
 	_add_details_link(Rect2(1911, 797, 326, 34), false)
 	_add_button("btn_no.png", LARGE_LEFT_BUTTON, close)
@@ -126,7 +126,7 @@ func open_delete(file: FileItem) -> void:
 	_show_window("delete_ask", LARGE)
 	var values := [file.title, str(file.backups), "Day %d" % file.last_verified_day if file.is_verified else "Never"]
 	for i in range(values.size()):
-		content.add_child(_cap_label(values[i], 45.0, TEXT_DARK, UIArt.FONT_REGULAR, Vector2(DELETE_VALUES_X, DELETE_VALUE_TOPS[i]), 1300.0))
+		content.add_child(_cap_label(values[i], 45.0, TEXT_DARK, UIArt.font_regular(), Vector2(DELETE_VALUES_X, DELETE_VALUE_TOPS[i]), 1300.0))
 	if file.backups <= 0:
 		content.add_child(_art_rect("primary_warning.png", PRIMARY_WARNING_POS))
 	_add_button("btn_no.png", LARGE_LEFT_BUTTON, close)
@@ -181,7 +181,7 @@ func _show_verify_result() -> void:
 	for i in range(values.size()):
 		var color := TEXT_WARN if i == 5 and file.snapshot_threat_detected else TEXT_DARK
 		# verify_result has no shadow margin, so its art coordinates are the ref coordinates.
-		content.add_child(_cap_label(values[i], 45.0, color, UIArt.FONT_REGULAR, Vector2(RESULT_VALUES_X, RESULT_VALUE_TOPS[i]), 1100.0))
+		content.add_child(_cap_label(values[i], 45.0, color, UIArt.font_regular(), Vector2(RESULT_VALUES_X, RESULT_VALUE_TOPS[i]), 1100.0))
 	_add_button("btn_finish.png", LARGE_RIGHT_BUTTON, close)
 
 
@@ -209,15 +209,15 @@ func _show_select(background_name: String) -> void:
 		var card: StorageItemCard = drives[i] if i < drives.size() else null
 		var free := _spaced_size(maxf(card.max_capacity_gb - card.used_capacity_gb, 0.0)) if card else ""
 		var total := _spaced_size(card.max_capacity_gb) if card else ""
-		var free_label := _cap_label(free, 54.0, TEXT_DARK, UIArt.FONT_REGULAR, Vector2(FREE_RIGHT_X, ROW_YS[i] + 39.0), 500.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		var free_label := _cap_label(free, 54.0, TEXT_DARK, UIArt.font_regular(), Vector2(FREE_RIGHT_X, ROW_YS[i] + 39.0), 500.0, HORIZONTAL_ALIGNMENT_RIGHT)
 		free_label.name = "Free%d" % i
 		row.add_child(free_label)
 		free_label.position -= row.position
-		var total_label := _cap_label(total, 54.0, TEXT_DARK, UIArt.FONT_REGULAR, Vector2(TOTAL_RIGHT_X, ROW_YS[i] + 39.0), 300.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		var total_label := _cap_label(total, 54.0, TEXT_DARK, UIArt.font_regular(), Vector2(TOTAL_RIGHT_X, ROW_YS[i] + 39.0), 300.0, HORIZONTAL_ALIGNMENT_RIGHT)
 		total_label.name = "Total%d" % i
 		row.add_child(total_label)
 		total_label.position -= row.position
-	var notice := _cap_label("", 40.0, TEXT_WARN, UIArt.FONT_REGULAR, NOTICE_POS, 1250.0)
+	var notice := _cap_label("", 40.0, TEXT_WARN, UIArt.font_regular(), NOTICE_POS, 1250.0)
 	notice.name = "Notice"
 	content.add_child(notice)
 	_add_button("btn_cancel.png", LARGE_LEFT_BUTTON, close)
@@ -482,7 +482,7 @@ func _add_details_link(rect: Rect2, draw_text: bool) -> void:
 	link.size = UIArt.px(rect.size) + Vector2(8, 8)
 	link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if draw_text:
-		var text := _cap_label("Show details  >", 36.0, TEXT_LINK, UIArt.FONT_REGULAR, rect.position, rect.size.x)
+		var text := _cap_label("Show details  >", 36.0, TEXT_LINK, UIArt.font_regular(), rect.position, rect.size.x)
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		content.add_child(text)
 	content.add_child(link)

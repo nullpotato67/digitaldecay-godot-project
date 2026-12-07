@@ -107,7 +107,7 @@ func _build_card(file: FileItem) -> Control:
 	var value_color := Color.WHITE if high else Color("#1b1a22")
 	var status_color := Color.WHITE if high else Color("#f5c518")
 
-	var title := UIArt.label(file.title, 54.0, title_color, UIArt.FONT_BOLD)
+	var title := UIArt.label(file.title, 54.0, title_color, UIArt.font_bold())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
@@ -127,7 +127,7 @@ func _build_card(file: FileItem) -> Control:
 	]
 	for i in range(values.size()):
 		var is_status := i == 5
-		var value := UIArt.label(values[i], TEXT_ART_PX, status_color if is_status else value_color, UIArt.FONT_BOLD if is_status else UIArt.FONT_REGULAR)
+		var value := UIArt.label(values[i], TEXT_ART_PX, status_color if is_status else value_color, UIArt.font_bold() if is_status else UIArt.font_regular())
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		value.size = Vector2(UIArt.px(480.0), UIArt.px(80.0))

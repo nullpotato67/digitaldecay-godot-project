@@ -111,7 +111,7 @@ func _build_button(key: String) -> void:
 
 
 func _build_badge() -> void:
-	badge = UIArt.label("", 36.0, Color.WHITE, UIArt.FONT_BOLD)
+	badge = UIArt.label("", 36.0, Color.WHITE, UIArt.font_bold())
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var style := StyleBoxFlat.new()
