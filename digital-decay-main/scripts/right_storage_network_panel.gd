@@ -41,9 +41,21 @@ const OPEN_GRID_POSITION := Vector2(79, 312)     # folder-relative
 const OPEN_GRID_CELL := Vector2(378, 524)
 const OPEN_GRID_COLUMNS: int = 3
 
+const SLIDE_SECONDS: float = 0.38
+const FADE_SECONDS: float = 0.25
+const NAME_ROW_OFFSET: float = 168.0     # name row center below a folder's top
+const LOCK_COLOR := Color(0.62, 0.62, 0.68)
+
 var art_root: Control
-var state_layers: Array = []      # [state][layer] TextureRect, back to front
-var state_tops: Array = []        # [state] -> Array[float] folder top per drive (back to front)
+var drive_layers: Array[TextureRect] = []   # one per drive, back (internal) to front (usb)
+var state_textures: Array = []              # [state][drive] Texture2D
+var state_tops: Array = []                  # [state] -> Array[float] folder tops per drive
+var lock_rows: Array[Control] = []
+var lock_labels: Array[Label] = []
+var lock_icons: Array[Control] = []
+var lock_bars: Array[ColorRect] = []
+var lock_bar_fills: Array[ColorRect] = []
+var capacity_root: Control
 var capacity_bar_bg: Panel
 var capacity_bar_fill: Panel
 var capacity_text: Label
@@ -53,42 +65,49 @@ var open_title: Label
 var open_back_button: TextureButton
 var open_grid: GridContainer
 var shown_state: int = -1         # index into DRIVE_IDS (expanded folder)
+var slide_tween: Tween
 
 
 func _build_folder_art() -> void:
 	art_root = Control.new()
 	art_root.name = "FolderArt"
 	art_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	art_root.clip_contents = true
 	add_child(art_root)
 	art_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art_root.gui_input.connect(_on_art_gui_input)
-	art_root.mouse_exited.connect(func(): _show_state(0))
 
 	for state in range(DRIVE_IDS.size()):
-		var layers: Array = []
+		var textures: Array = []
 		var tops: Array[float] = []
 		for layer in range(DRIVE_IDS.size()):
 			var texture: Texture2D = load("res://assets/final/storage/state%d_layer%d.png" % [state + 1, layer + 1])
-			var rect := UIArt.texture_rect(texture)
-			var top := FOLDER_BOTTOM - texture.get_height()
-			rect.position = UIArt.px(Vector2(0, top))
-			rect.visible = false
-			art_root.add_child(rect)
-			layers.append(rect)
-			tops.append(top)
-		state_layers.append(layers)
+			textures.append(texture)
+			tops.append(FOLDER_BOTTOM - texture.get_height())
+		state_textures.append(textures)
 		state_tops.append(tops)
 
+	for drive in range(DRIVE_IDS.size()):
+		var rect := TextureRect.new()
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_SCALE
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art_root.add_child(rect)
+		drive_layers.append(rect)
+		_build_lock_badge(rect)
+
+	capacity_root = Control.new()
+	capacity_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capacity_bar_bg = Panel.new()
 	capacity_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capacity_bar_bg.add_theme_stylebox_override("panel", _bar_style(Color(0, 0, 0, 0), Color.WHITE, 3))
-	art_root.add_child(capacity_bar_bg)
+	capacity_root.add_child(capacity_bar_bg)
 	capacity_bar_fill = Panel.new()
 	capacity_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capacity_bar_fill.add_theme_stylebox_override("panel", _bar_style(Color("#e6e5f2"), Color(0, 0, 0, 0), 0))
 	capacity_bar_bg.add_child(capacity_bar_fill)
 	capacity_text = UIArt.label("", 33.0, Color.WHITE)
-	art_root.add_child(capacity_text)
+	capacity_root.add_child(capacity_text)
 
 	# Open drive view.
 	open_view = Control.new()
@@ -132,7 +151,102 @@ func _build_folder_art() -> void:
 
 	# The old list UI only keeps the drive data now.
 	$MainVBox.visible = false
-	_show_state(0)
+	_show_state(0, false)
+
+
+## Lock icon + "Repairing · m:ss" on the folder's name row and a thin progress
+## bar along the bottom of its visible strip (Storage Network hover reference).
+func _build_lock_badge(layer: TextureRect) -> void:
+	var row := Control.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.visible = false
+	layer.add_child(row)
+	var label := UIArt.label("", 34.0, Color.WHITE, UIArt.FONT_SEMIBOLD)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size = UIArt.px(Vector2(700, 80))
+	label.position = UIArt.px(Vector2(1210 - 700, NAME_ROW_OFFSET - 40))
+	row.add_child(label)
+	var icon := LockIcon.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size = UIArt.px(Vector2(30, 36))
+	row.add_child(icon)
+	lock_icons.append(icon)
+	var bar := ColorRect.new()
+	bar.color = Color(1, 1, 1, 0.25)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(bar)
+	var fill := ColorRect.new()
+	fill.color = Color.WHITE
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(fill)
+	lock_rows.append(row)
+	lock_labels.append(label)
+	lock_bars.append(bar)
+	lock_bar_fills.append(fill)
+
+
+## Small padlock drawn in code (sits left of the "Repairing" text).
+class LockIcon extends Control:
+	func _draw() -> void:
+		var body := Rect2(0, size.y * 0.45, size.x, size.y * 0.55)
+		draw_rect(body, Color.WHITE)
+		var radius := size.x * 0.32
+		draw_arc(Vector2(size.x * 0.5, size.y * 0.45), radius, PI, TAU, 16, Color.WHITE, size.x * 0.16, true)
+
+
+func _place_lock_icon(drive: int) -> void:
+	var label := lock_labels[drive]
+	var font: Font = label.get_theme_font("font")
+	var font_size: int = label.get_theme_font_size("font_size")
+	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var icon := lock_icons[drive]
+	icon.position = Vector2(label.position.x + label.size.x - text_width - icon.size.x - 6.0, label.position.y + (label.size.y - icon.size.y) * 0.5)
+	icon.queue_redraw()
+
+
+func _is_locked(drive: int) -> bool:
+	var card := drive_cards[drive]
+	return card == null or card.is_repairing or card.is_weather_unavailable
+
+
+func _first_unlocked(preferred: int) -> int:
+	if preferred >= 0 and not _is_locked(preferred):
+		return preferred
+	for drive in range(DRIVE_IDS.size()):
+		if not _is_locked(drive):
+			return drive
+	return maxi(preferred, 0)
+
+
+func _process(_delta: float) -> void:
+	# Keep the lock badges (time left / progress) current.
+	for drive in range(DRIVE_IDS.size()):
+		var locked := _is_locked(drive)
+		lock_rows[drive].visible = locked
+		drive_layers[drive].self_modulate = LOCK_COLOR if locked else Color.WHITE
+		if not locked:
+			continue
+		var card := drive_cards[drive]
+		var state := maxi(shown_state, 0)
+		var tops: Array = state_tops[state]
+		var strip_bottom: float = float(tops[drive + 1]) if drive + 1 < tops.size() else FOLDER_BOTTOM
+		var strip := strip_bottom - float(tops[drive])
+		lock_bars[drive].position = UIArt.px(Vector2(0, strip - 10.0))
+		lock_bars[drive].size = UIArt.px(Vector2(1288, 10))
+		if card.is_repairing:
+			var total := StorageItemCard.STORAGE_REPAIR_DURATION_SECONDS
+			var left := card.repair_time_remaining
+			lock_labels[drive].text = "Repairing · %d:%02d" % [int(left) / 60, int(left) % 60]
+			lock_bar_fills[drive].size = Vector2(lock_bars[drive].size.x * clampf(1.0 - left / total, 0.0, 1.0), lock_bars[drive].size.y)
+			lock_bars[drive].visible = true
+			_place_lock_icon(drive)
+		else:
+			lock_labels[drive].text = "Unavailable"
+			lock_bars[drive].visible = false
+			_place_lock_icon(drive)
+	if shown_state >= 0 and _is_locked(shown_state) and not open_view.visible:
+		_show_state(_first_unlocked(0))
 
 
 func _bar_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
@@ -144,23 +258,60 @@ func _bar_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
 	return style
 
 
-## Expand the folder of DRIVE_IDS[state] and show its capacity.
-func _show_state(state: int) -> void:
+## Expand the folder of DRIVE_IDS[state] (slides the folders like the
+## Storage Network hover reference) and show its capacity.
+func _show_state(state: int, animate: bool = true) -> void:
 	if open_view != null and open_view.visible:
 		return
-	if state == shown_state and capacity_text.visible:
+	if state == shown_state:
 		_update_capacity(state)
 		return
+	var previous := shown_state
 	shown_state = state
-	for s in range(state_layers.size()):
-		for rect in state_layers[s]:
-			rect.visible = s == state
+	if slide_tween and slide_tween.is_running():
+		slide_tween.kill()
+	var tops: Array = state_tops[state]
+	if animate and previous >= 0:
+		slide_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for drive in range(drive_layers.size()):
+		var rect := drive_layers[drive]
+		var texture: Texture2D = state_textures[state][drive]
+		var target := UIArt.px(Vector2(0, float(tops[drive])))
+		rect.visible = true
+		var growing := rect.texture == null or texture.get_height() >= rect.texture.get_height()
+		if slide_tween and animate and previous >= 0:
+			# Taller art swaps in now; shorter art swaps in once the slide ends so no gaps show.
+			if growing:
+				_set_layer_texture(rect, texture)
+			else:
+				slide_tween.tween_callback(_set_layer_texture.bind(rect, texture)).set_delay(SLIDE_SECONDS)
+			slide_tween.tween_property(rect, "position", target, SLIDE_SECONDS)
+		else:
+			_set_layer_texture(rect, texture)
+			rect.position = target
+	# The capacity bar rides on the expanded folder and fades in.
+	if capacity_root.get_parent():
+		capacity_root.get_parent().remove_child(capacity_root)
+	drive_layers[state].add_child(capacity_root)
+	capacity_root.position = Vector2.ZERO
 	_update_capacity(state)
+	if animate and previous >= 0:
+		capacity_root.modulate.a = 0.0
+		create_tween().tween_property(capacity_root, "modulate:a", 1.0, FADE_SECONDS).set_delay(SLIDE_SECONDS * 0.4)
+	else:
+		capacity_root.modulate.a = 1.0
+
+
+func _set_layer_texture(rect: TextureRect, texture: Texture2D) -> void:
+	rect.texture = texture
+	rect.size = UIArt.screen_size(texture)
 
 
 func _update_capacity(state: int) -> void:
 	var card := drive_cards[state]
-	var position_art: Vector2 = CAPACITY_POSITIONS[state]
+	var tops: Array = state_tops[state]
+	# Positions are relative to the expanded folder's own top.
+	var position_art: Vector2 = CAPACITY_POSITIONS[state] - Vector2(0, float(tops[state]))
 	capacity_bar_bg.position = UIArt.px(position_art)
 	capacity_bar_bg.size = UIArt.px(CAPACITY_BAR_SIZE)
 	var used_ratio := 0.0 if card.max_capacity_gb <= 0.0 else clampf(card.used_capacity_gb / card.max_capacity_gb, 0.0, 1.0)
@@ -169,15 +320,9 @@ func _update_capacity(state: int) -> void:
 	capacity_bar_fill.size = Vector2(maxf((capacity_bar_bg.size.x - inset * 2.0) * used_ratio, 0.0), capacity_bar_bg.size.y - inset * 2.0)
 	capacity_bar_fill.visible = used_ratio > 0.0
 	capacity_text.position = UIArt.px(position_art + Vector2(0, CAPACITY_TEXT_OFFSET_Y))
-	if card.is_weather_unavailable:
-		capacity_text.text = "Unavailable (extreme weather)"
-	elif card.is_repairing:
-		capacity_text.text = "Repairing..."
-	else:
-		var free_mb := maxf(card.max_capacity_gb - card.used_capacity_gb, 0.0) * 1000.0
-		capacity_text.text = "%s free of %s" % [_spaced_size(free_mb), _spaced_size(card.max_capacity_gb * 1000.0)]
-	capacity_text.visible = true
-	capacity_bar_bg.visible = true
+	var free_mb := maxf(card.max_capacity_gb - card.used_capacity_gb, 0.0) * 1000.0
+	capacity_text.text = "%s free of %s" % [_spaced_size(free_mb), _spaced_size(card.max_capacity_gb * 1000.0)]
+	capacity_root.visible = true
 
 
 func _on_drive_capacity_changed() -> void:
@@ -197,13 +342,13 @@ func _spaced_size(mb: float) -> String:
 ## Which drive's folder is under this art-local point (back-to-front tops).
 func _drive_at(local_position: Vector2) -> int:
 	var art_y: float = local_position.y / UIArt.ART_SCALE
+	if art_y > FOLDER_BOTTOM:
+		return -1
 	var tops: Array = state_tops[maxi(shown_state, 0)]
 	var found := -1
 	for i in range(tops.size()):
 		if art_y >= float(tops[i]):
 			found = i
-	if art_y > FOLDER_BOTTOM:
-		return -1
 	return found
 
 
@@ -212,17 +357,19 @@ func _on_art_gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var drive := _drive_at(event.position)
-		_show_state(drive if drive >= 0 else 0)
+		# Hover stays on the last folder pointed at; locked folders can't be opened or hovered.
+		if drive >= 0 and not _is_locked(drive):
+			_show_state(drive)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var drive := _drive_at(event.position)
-		if drive >= 0:
+		if drive >= 0 and not _is_locked(drive):
 			_open_drive_detail(drive_cards[drive])
 
 
 ## Back to the default view: closed folders, Internal Drive expanded.
 func reset_to_default() -> void:
 	_on_back_button_pressed()
-	_show_state(0)
+	_show_state(_first_unlocked(0), false)
 
 
 func _ready():
@@ -264,11 +411,13 @@ func _open_drive_detail(card: StorageItemCard):
 	open_back_button.texture_normal = load("res://assets/final/storage/open_back_%s.png" % drive_id)
 	open_title.text = card.drive_name
 	_render_drive_files(card)
-	for rect in state_layers[shown_state]:
-		rect.visible = false
-	capacity_bar_bg.visible = false
-	capacity_text.visible = false
+	# Other folders fade out while the opened one takes over the panel.
+	open_view.modulate.a = 0.0
 	open_view.show()
+	var fade := create_tween().set_parallel(true)
+	fade.tween_property(open_view, "modulate:a", 1.0, FADE_SECONDS)
+	for rect in drive_layers:
+		fade.tween_property(rect, "modulate:a", 0.0, FADE_SECONDS)
 
 
 func _render_drive_files(card: StorageItemCard):
@@ -290,9 +439,9 @@ func _on_back_button_pressed():
 	if open_view == null:
 		return
 	open_view.hide()
-	var state := maxi(shown_state, 0)
-	shown_state = -1
-	_show_state(state)
+	for rect in drive_layers:
+		rect.modulate.a = 1.0
+	_show_state(_first_unlocked(maxi(shown_state, 0)))
 
 
 func _is_detail_open() -> bool:
