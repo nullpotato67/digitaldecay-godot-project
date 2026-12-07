@@ -55,6 +55,12 @@ var weekly_report_labels: Array[Label] = []
 var reading_open: bool = false
 var slide_tween: Tween
 
+# New-mail chime. Emails that arrive while the start/loading/login screen is up
+# (Day 1's first three, the Day 6 report) share one chime when the desk appears.
+var notification_player: AudioStreamPlayer
+var notification_pending: bool = true   # Day 1 inbox
+var start_screen: Control
+
 
 func _build_card() -> void:
 	card.position = UIArt.px(CARD_POSITION_ART)
@@ -110,6 +116,41 @@ func _build_card() -> void:
 		GameCalendar.day_changed.connect(_on_day_changed)
 	_grant_calendar_emails(GameCalendar.current_day)
 	_refresh_inbox_rows()
+	notification_player = AudioStreamPlayer.new()
+	notification_player.stream = load("res://assets/audio/sfx/email_notification.mp3")
+	add_child(notification_player)
+	_connect_start_screen.call_deferred()
+
+
+func _connect_start_screen() -> void:
+	start_screen = get_parent().get_node_or_null("StartScreenController")
+	if start_screen:
+		start_screen.visibility_changed.connect(_on_start_screen_visibility_changed)
+	if not _desk_hidden():
+		_flush_notification()
+
+
+func _desk_hidden() -> bool:
+	return start_screen != null and start_screen.visible
+
+
+func _on_start_screen_visibility_changed() -> void:
+	if not _desk_hidden():
+		_flush_notification()
+
+
+func _notify_new_mail() -> void:
+	notification_pending = true
+	if not _desk_hidden():
+		_flush_notification()
+
+
+func _flush_notification() -> void:
+	if not notification_pending:
+		return
+	notification_pending = false
+	notification_player.stop()
+	notification_player.play()
 
 
 func _before_open() -> void:
@@ -122,7 +163,8 @@ func _before_open() -> void:
 func receive_email(email_number: int) -> void:
 	if email_number < 1 or email_number > EMAIL_ART.size():
 		return
-	_add_email(email_number)
+	if _add_email(email_number):
+		_notify_new_mail()
 	_refresh_inbox_rows()
 
 
@@ -170,20 +212,26 @@ func _refresh_inbox_rows() -> void:
 	unread_state_changed.emit(has_unread_messages())
 
 
-func _grant_calendar_emails(day_number: int) -> void:
+## Returns true if any email was new.
+func _grant_calendar_emails(day_number: int) -> bool:
+	var added := false
 	if day_number >= 6:
-		_add_email(6)
-		_add_email(7)
+		added = _add_email(6) or added
+		added = _add_email(7) or added
+	return added
 
 
-func _add_email(email_number: int) -> void:
-	if not available_email_numbers.has(email_number):
-		available_email_numbers.append(email_number)
-		available_email_numbers.sort()
+func _add_email(email_number: int) -> bool:
+	if available_email_numbers.has(email_number):
+		return false
+	available_email_numbers.append(email_number)
+	available_email_numbers.sort()
+	return true
 
 
 func _on_day_changed(day_number: int, _week: int, _day_in_week: int) -> void:
-	_grant_calendar_emails(day_number)
+	if _grant_calendar_emails(day_number):
+		_notify_new_mail()
 	_refresh_inbox_rows()
 
 
