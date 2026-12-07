@@ -2,7 +2,7 @@ extends Control
 
 ## Menu bar at the bottom of the desk (art y 2447-2592). Buttons are 44x34 hit
 ## areas from the WidgetOpen reference: hover rgba(255,255,255,.10), active
-## (its widget open) .18. Mail shows an unread-count badge (#ff1f6b).
+## (its widget open) .18. Mail switches to the Mail_Button_Unread art (red dot) while there is unread mail.
 ## Only one widget is open at a time; clicking the desk closes it.
 
 const BAR_TOP_ART: float = 2447.0
@@ -12,7 +12,6 @@ const HIT_SIZE_ART := Vector2(176, 136)
 const HIT_TOP_ART: float = 2452.0
 const HOVER_FILL := Color(1, 1, 1, 0.10)
 const ACTIVE_FILL := Color(1, 1, 1, 0.18)
-const BADGE_COLOR := Color("#ff1f6b")
 const CLOCK_RIGHT_ART: float = 4538.0
 const CLOCK_CAP_TOP_ART: float = 2494.0
 const CLOCK_FONT_ART: float = 63.0
@@ -56,8 +55,10 @@ var hit_areas: Dictionary = {}
 var widgets: Dictionary = {}
 var power_menu: WidgetPopup
 var time_label: Label
-var badge: Label
-var _last_unread: int = -1
+const MAIL_UNREAD_ICON = preload("res://assets/final/widgets/bar/Mail_Button_Unread.png")
+const MAIL_UNREAD_POSITION := Vector2(3488, 2467)
+var mail_icon: TextureRect
+var mail_unread_icon: TextureRect
 
 
 func _ready() -> void:
@@ -111,24 +112,12 @@ func _build_button(key: String) -> void:
 
 
 func _build_badge() -> void:
-	badge = UIArt.label("", 36.0, Color.WHITE, UIArt.font_bold())
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var style := StyleBoxFlat.new()
-	style.bg_color = BADGE_COLOR
-	style.set_corner_radius_all(int(UIArt.px(34.0)))
-	style.border_color = BAR_TOP_COLOR
-	style.set_border_width_all(int(round(UIArt.px(8.0))))
-	style.content_margin_left = UIArt.px(16.0)
-	style.content_margin_right = UIArt.px(16.0)
-	badge.add_theme_stylebox_override("normal", style)
-	var outer: float = UIArt.px(76.0)   # 60 px badge + 2 x 8 px ring
-	badge.custom_minimum_size = Vector2(outer, outer)
-	badge.size = badge.custom_minimum_size
-	badge.position = UIArt.px(Vector2(112, 4) - Vector2(8, 8))
-	badge.pivot_offset = badge.size * 0.5
-	badge.visible = false
-	hit_areas["mail"].add_child(badge)
+	var hit: Control = hit_areas["mail"]
+	mail_icon = hit.get_child(0) as TextureRect
+	mail_unread_icon = UIArt.texture_rect(MAIL_UNREAD_ICON)
+	mail_unread_icon.position = UIArt.px(MAIL_UNREAD_POSITION - Vector2(BUTTONS["mail"][0], HIT_TOP_ART))
+	mail_unread_icon.visible = false
+	hit.add_child(mail_unread_icon)
 
 
 func _build_clock() -> void:
@@ -204,18 +193,9 @@ func close_power_menu() -> void:
 
 func _on_unread_changed(_has_unread: bool) -> void:
 	var mail_widget = widgets.get("mail")
-	var count: int = mail_widget.unread_count() if mail_widget else 0
-	badge.visible = count > 0
-	badge.text = str(count)
-	if count > _last_unread and _last_unread >= 0 and count > 0:
-		# Little pop when new mail arrives (cubic-bezier(.3,1.6,.5,1) over .25 s).
-		badge.scale = Vector2(0.4, 0.4)
-		var pop := create_tween()
-		var grow := func(t: float) -> void:
-			var s := lerpf(0.4, 1.0, WidgetPopup._cubic_bezier(Vector4(0.3, 1.6, 0.5, 1.0), t))
-			badge.scale = Vector2(s, s)
-		pop.tween_method(grow, 0.0, 1.0, 0.25)
-	_last_unread = count
+	var has_unread: bool = mail_widget != null and mail_widget.has_unread_messages()
+	mail_unread_icon.visible = has_unread
+	mail_icon.visible = not has_unread
 
 
 # --- Clock ---------------------------------------------------------------------
