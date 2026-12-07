@@ -16,14 +16,16 @@ const INCOMING_NAME_WIDTH: float = 150.0
 var is_incoming_card: bool = false
 
 # Hover-to-see-last-verification state.
-var _hover_time: float = 0.0
+var _hover_started_ms: int = -1   # real-time clock, so frame hitches never stretch the wait
 var _tooltip_shown: bool = false
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _is_hovered():
-		_hover_time += delta
-		if not _tooltip_shown and _hover_time >= VerificationTooltip.HOVER_DELAY:
+		if _hover_started_ms < 0:
+			_hover_started_ms = Time.get_ticks_msec()
+		var waited := (Time.get_ticks_msec() - _hover_started_ms) / 1000.0
+		if not _tooltip_shown and waited >= VerificationTooltip.HOVER_DELAY:
 			_tooltip_shown = true
 			VerificationTooltip.show_for(file_data, self)
 	else:
@@ -43,7 +45,7 @@ func _is_hovered() -> bool:
 
 
 func _reset_hover() -> void:
-	_hover_time = 0.0
+	_hover_started_ms = -1
 	if _tooltip_shown:
 		_tooltip_shown = false
 		VerificationTooltip.hide_for(self)
