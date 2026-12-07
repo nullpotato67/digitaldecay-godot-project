@@ -1,209 +1,173 @@
-extends Control
+extends WidgetPopup
+
+## Inbox widget. Rows use the *_Inbox / *_Inbox_read art (newest first, hover
+## tint #f1f0f6); opening an email slides the reading page in from the right
+## (.38 s, cubic-bezier(.25,.9,.3,1)) and the back button slides it out again.
 
 signal unread_state_changed(has_unread: bool)
 
-const INBOX_BASE = preload("res://assets/final/mails/inbox_base.png")
-const EMAIL_BACKGROUND = preload("res://assets/final/mails/Email_bg.png")
-const RETURN_BUTTON = preload("res://assets/final/mails/email_returnbutton.png")
-const LONG_EMAIL_01 = preload("res://assets/final/mails/orientation_fulllength.png")
-const UNREAD_ROW_IMAGES: Array[Texture2D] = [
-	preload("res://assets/final/mails/unread/EmailUnread_01.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_02.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_03.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_04.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_05.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_06.png"),
-	preload("res://assets/final/mails/unread/EmailUnread_07.png")
-]
-const READ_ROW_IMAGES: Array[Texture2D] = [
-	preload("res://assets/final/mails/read/EmailRead01.png"),
-	preload("res://assets/final/mails/read/EmailRead02.png"),
-	preload("res://assets/final/mails/read/EmailRead03.png"),
-	preload("res://assets/final/mails/read/EmailRead04.png"),
-	preload("res://assets/final/mails/read/EmailRead05.png"),
-	preload("res://assets/final/mails/read/EmailRead06.png"),
-	preload("res://assets/final/mails/read/EmailRead07.png")
-]
-const FULL_EMAIL_IMAGES: Array[Texture2D] = [
-	preload("res://assets/final/mails/emails_fullcontents/email_full_02.png"),
-	preload("res://assets/final/mails/emails_fullcontents/email_full_03.png"),
-	preload("res://assets/final/mails/emails_fullcontents/email_full_04.png"),
-	preload("res://assets/final/mails/emails_fullcontents/email_full_05.png"),
-	preload("res://assets/final/mails/emails_fullcontents/email_full_06.png"),
-	preload("res://assets/final/mails/emails_fullcontents/email_full_07.png")
-]
+const CARD_ART := Vector2(880, 1212)
+const CARD_POSITION_ART := Vector2(2700, 1212)   # left 675 / top 303 in the 1152 reference
+const ROOT := "res://assets/final/widgets/mail/"
+const INBOX_BACKGROUND = preload("res://assets/final/widgets/mail/Email_bg.png")
+const READING_BACKGROUND = preload("res://assets/final/widgets/mail/EmailOpen_bg.png")
+const BACK_BUTTON = preload("res://assets/final/widgets/mail/EmailOpen_button.png")
 
-const WINDOW_SIZE := Vector2(400, 559)
-const DETAIL_SIZE := Vector2(400, 552)
+## Email number (1-7) -> art name. The order matches the story events.
+const EMAIL_ART: Array[String] = [
+	"MargaretMercer01",   # 1 Orientation
+	"AntonioSerra01",     # 2 Welcome!
+	"BryanAbrams01",      # 3 Hey
+	"AntonioSerra02",     # 4 Thunder Storm!!
+	"BryanAbrams02",      # 5 Damn
+	"ITSupport01",        # 6 Increased Suspicious Activities
+	"ArchiveSystem01",    # 7 Weekly Report: Week 1
+]
+const WEEKLY_REPORT_INDEX: int = 6
 
-var popup_anchor: Control
-var inbox_page: Control
-var detail_page: Control
-var inbox_scroll: ScrollContainer
-var inbox_rows: VBoxContainer
-var detail_background: TextureRect
-var detail_image: TextureRect
-var long_email_scroll: ScrollContainer
-var long_email_content: TextureRect
-var return_button: TextureButton
-var embedded_return_button: Button
-var read_status: Array[bool] = [false, false, false, false, false, false, false]
-var available_email_numbers: Array[int] = [1, 2, 3]
-var weekly_report_labels: Array[Label] = []
+# Layout (art px, relative to the card)
+const LIST_RECT := Rect2(20, 146, 840, 1032)
+const ROW_HOVER_COLOR := Color("#f1f0f6")
+const BACK_POSITION := Vector2(60, 52)
+const READING_RECT := Rect2(20, 152, 840, 1032)
+const READING_WIDTH: float = 740.0
+const READING_BOTTOM_MARGIN: float = 56.0
+const SLIDE_TIME: float = 0.38
 
-const WEEKLY_REPORT_EMAIL_INDEX: int = 6  # email_full_07 (Weekly Report: Week 1)
-# Where each value starts on email_full_07.png (877 x 1211 px): end of the label + gap, line top.
+# Weekly report values on Vector_Open (its 185 px canvas, scaled x4 to 740 art px).
 const WEEKLY_REPORT_VALUE_POSITIONS: Array[Vector2] = [
-	Vector2(362, 718), Vector2(455, 757), Vector2(344, 797), Vector2(360, 835)
+	Vector2(296, 536), Vector2(392, 576), Vector2(280, 612), Vector2(296, 652)
 ]
 const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "subject", "storage"]
+const WEEKLY_REPORT_FONT_ART: float = 33.0
 
-func _ready():
-	visible = false
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	_build_pages()
-	get_viewport().size_changed.connect(_on_viewport_size_changed)
+var read_status: Array[bool] = [false, false, false, false, false, false, false]
+var available_email_numbers: Array[int] = [1, 2, 3]
+var unread_textures: Array[Texture2D] = []
+var read_textures: Array[Texture2D] = []
+var open_textures: Array[Texture2D] = []
+
+var inbox_rows: VBoxContainer
+var reading_page: Control
+var reading_scroll: ScrollContainer
+var reading_image: TextureRect
+var weekly_report_labels: Array[Label] = []
+var reading_open: bool = false
+var slide_tween: Tween
+
+
+func _build_card() -> void:
+	card.position = UIArt.px(CARD_POSITION_ART)
+	card.size = UIArt.px(CARD_ART)
+	card.clip_contents = true
+	for art_name in EMAIL_ART:
+		unread_textures.append(load(ROOT + "Email%s_Inbox.png" % art_name))
+		read_textures.append(load(ROOT + "Email%s_Inbox_read.png" % art_name))
+		var open_path := ROOT + ("Vector_Open.png" if art_name == "ArchiveSystem01" else "Email%s_Open.png" % art_name)
+		open_textures.append(load(open_path))
+
+	card.add_child(_card_background(INBOX_BACKGROUND, CARD_ART))
+	var list_scroll := _hidden_scroll(LIST_RECT)
+	card.add_child(list_scroll)
+	inbox_rows = VBoxContainer.new()
+	inbox_rows.add_theme_constant_override("separation", 0)
+	inbox_rows.custom_minimum_size.x = UIArt.px(LIST_RECT.size.x)
+	list_scroll.add_child(inbox_rows)
+
+	# Reading page: starts off to the right (translateX(102%)).
+	reading_page = Control.new()
+	reading_page.size = UIArt.px(CARD_ART)
+	reading_page.mouse_filter = Control.MOUSE_FILTER_STOP
+	reading_page.visible = false
+	card.add_child(reading_page)
+	reading_page.add_child(_card_background(READING_BACKGROUND, CARD_ART))
+	reading_scroll = _hidden_scroll(READING_RECT)
+	reading_page.add_child(reading_scroll)
+	var reading_column := Control.new()
+	reading_column.mouse_filter = Control.MOUSE_FILTER_PASS
+	reading_scroll.add_child(reading_column)
+	reading_image = TextureRect.new()
+	reading_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	reading_image.stretch_mode = TextureRect.STRETCH_SCALE
+	reading_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reading_image.position = Vector2(UIArt.px((READING_RECT.size.x - READING_WIDTH) * 0.5), 0.0)
+	reading_column.add_child(reading_image)
+	for value_position in WEEKLY_REPORT_VALUE_POSITIONS:
+		var value_label := UIArt.label("", WEEKLY_REPORT_FONT_ART, Color("#1d1d1f"))
+		var font_size: int = value_label.get_theme_font_size("font_size")
+		value_label.position = Vector2(UIArt.px(value_position.x), UIArt.px(value_position.y) - 0.242 * font_size)
+		value_label.visible = false
+		reading_image.add_child(value_label)
+		weekly_report_labels.append(value_label)
+	var back := UIArt.texture_button(BACK_BUTTON)
+	back.position = UIArt.px(BACK_POSITION)
+	back.pressed.connect(_close_reading_page)
+	back.mouse_entered.connect(_on_back_hover.bind(back, true))
+	back.mouse_exited.connect(_on_back_hover.bind(back, false))
+	reading_page.add_child(back)
+
 	if not GameCalendar.day_changed.is_connected(_on_day_changed):
 		GameCalendar.day_changed.connect(_on_day_changed)
 	_grant_calendar_emails(GameCalendar.current_day)
-	_emit_unread_state()
+	_refresh_inbox_rows()
+
+
+func _before_open() -> void:
+	_set_reading_open(false, true)
+	_refresh_inbox_rows()
+
+
+# --- Public API ----------------------------------------------------------------
 
 func receive_email(email_number: int) -> void:
-	if email_number < 1 or email_number > UNREAD_ROW_IMAGES.size():
+	if email_number < 1 or email_number > EMAIL_ART.size():
 		return
 	_add_email(email_number)
 	_refresh_inbox_rows()
 
-func toggle_for(_anchor_button: Control):
-	if visible:
-		hide()
-		return
-	popup_anchor = _anchor_button
-	_show_inbox()
-	_position_pages(popup_anchor)
-	show()
-	move_to_front()
 
-func _build_pages():
-	var dimmer = ColorRect.new()
-	dimmer.color = Color(0.0, 0.0, 0.0, 0.45)
-	dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dimmer)
+func has_unread_messages() -> bool:
+	return unread_count() > 0
 
-	inbox_page = Control.new()
-	inbox_page.size = WINDOW_SIZE
-	inbox_page.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(inbox_page)
-	var inbox_background = _make_texture_rect(INBOX_BASE, WINDOW_SIZE)
-	inbox_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inbox_page.add_child(inbox_background)
 
-	inbox_scroll = ScrollContainer.new()
-	inbox_scroll.position = Vector2(14, 65)
-	inbox_scroll.size = Vector2(372, 478)
-	inbox_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	inbox_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	inbox_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-	inbox_page.add_child(inbox_scroll)
-	inbox_rows = VBoxContainer.new()
-	inbox_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inbox_rows.add_theme_constant_override("separation", 0)
-	inbox_scroll.add_child(inbox_rows)
-	_refresh_inbox_rows()
+func unread_count() -> int:
+	var count := 0
+	for email_number in available_email_numbers:
+		if not read_status[email_number - 1]:
+			count += 1
+	return count
 
-	detail_page = Control.new()
-	detail_page.size = DETAIL_SIZE
-	detail_page.visible = false
-	detail_page.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(detail_page)
-	detail_background = _make_texture_rect(EMAIL_BACKGROUND, DETAIL_SIZE)
-	detail_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail_page.add_child(detail_background)
 
-	detail_image = _make_texture_rect(null, DETAIL_SIZE)
-	detail_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail_page.add_child(detail_image)
+# --- Inbox -------------------------------------------------------------------
 
-	# Live values written next to the blank fields of the weekly report email.
-	var art_scale := DETAIL_SIZE.x / 877.0
-	for value_position in WEEKLY_REPORT_VALUE_POSITIONS:
-		var value_label := Label.new()
-		value_label.position = value_position * art_scale
-		value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		value_label.add_theme_font_size_override("font_size", 12)
-		value_label.add_theme_color_override("font_color", Color("#191824"))
-		value_label.visible = false
-		detail_page.add_child(value_label)
-		weekly_report_labels.append(value_label)
-
-	long_email_scroll = ScrollContainer.new()
-	long_email_scroll.position = Vector2(24, 72)
-	long_email_scroll.size = Vector2(361, 468)
-	long_email_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	long_email_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	long_email_scroll.visible = false
-	detail_page.add_child(long_email_scroll)
-	long_email_content = _make_texture_rect(LONG_EMAIL_01, Vector2(344, 836))
-	long_email_content.custom_minimum_size = Vector2(344, 836)
-	long_email_content.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	long_email_content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	long_email_scroll.add_child(long_email_content)
-
-	return_button = TextureButton.new()
-	return_button.texture_normal = RETURN_BUTTON
-	return_button.texture_hover = RETURN_BUTTON
-	return_button.texture_pressed = RETURN_BUTTON
-	return_button.ignore_texture_size = true
-	return_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	return_button.position = Vector2(12, 18)
-	return_button.size = Vector2(60, 38)
-	return_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return_button.pressed.connect(_show_inbox)
-	detail_page.add_child(return_button)
-
-	embedded_return_button = Button.new()
-	embedded_return_button.position = Vector2(20, 30)
-	embedded_return_button.size = Vector2(60, 38)
-	embedded_return_button.focus_mode = Control.FOCUS_NONE
-	embedded_return_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	embedded_return_button.text = ""
-	embedded_return_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	embedded_return_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	embedded_return_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	embedded_return_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	embedded_return_button.pressed.connect(_show_inbox)
-	detail_page.add_child(embedded_return_button)
-
-func _show_inbox():
-	if inbox_page == null:
-		return
-	inbox_page.visible = true
-	detail_page.visible = false
-	_refresh_inbox_rows()
-
-func _refresh_inbox_rows():
+func _refresh_inbox_rows() -> void:
 	if inbox_rows == null:
 		return
 	for child in inbox_rows.get_children():
 		child.queue_free()
-	# Newest email at the top.
 	var newest_first := available_email_numbers.duplicate()
 	newest_first.reverse()
 	for email_number in newest_first:
 		var index: int = email_number - 1
-		var row = TextureButton.new()
-		row.ignore_texture_size = true
-		row.stretch_mode = TextureButton.STRETCH_SCALE
-		row.custom_minimum_size = Vector2(372, 90)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.texture_normal = READ_ROW_IMAGES[index] if read_status[index] else UNREAD_ROW_IMAGES[index]
-		row.texture_hover = row.texture_normal
-		row.texture_pressed = row.texture_normal
+		var texture: Texture2D = read_textures[index] if read_status[index] else unread_textures[index]
+		var row := Button.new()
+		row.flat = true
+		row.focus_mode = Control.FOCUS_NONE
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.custom_minimum_size = UIArt.px(Vector2(LIST_RECT.size.x, texture.get_height()))
+		var empty := StyleBoxEmpty.new()
+		var hover := StyleBoxFlat.new()
+		hover.bg_color = ROW_HOVER_COLOR
+		hover.set_corner_radius_all(int(UIArt.px(32.0)))
+		row.add_theme_stylebox_override("normal", empty)
+		row.add_theme_stylebox_override("focus", empty)
+		row.add_theme_stylebox_override("hover", hover)
+		row.add_theme_stylebox_override("pressed", hover)
+		var image := UIArt.texture_rect(texture)
+		row.add_child(image)
 		row.pressed.connect(_open_email.bind(index))
 		inbox_rows.add_child(row)
-	_emit_unread_state()
+	unread_state_changed.emit(has_unread_messages())
 
 
 func _grant_calendar_emails(day_number: int) -> void:
@@ -211,94 +175,83 @@ func _grant_calendar_emails(day_number: int) -> void:
 		_add_email(6)
 		_add_email(7)
 
+
 func _add_email(email_number: int) -> void:
 	if not available_email_numbers.has(email_number):
 		available_email_numbers.append(email_number)
 		available_email_numbers.sort()
 
-func _on_day_changed(day_number: int, _week: int, _day_in_week: int):
+
+func _on_day_changed(day_number: int, _week: int, _day_in_week: int) -> void:
 	_grant_calendar_emails(day_number)
 	_refresh_inbox_rows()
 
-func has_unread_messages() -> bool:
-	for email_number in available_email_numbers:
-		var index := email_number - 1
-		if not read_status[index]:
-			return true
-	return false
 
-func _emit_unread_state():
-	unread_state_changed.emit(has_unread_messages())
+# --- Reading page ----------------------------------------------------------------
 
-func _open_email(index: int):
+func _open_email(index: int) -> void:
 	read_status[index] = true
-	_emit_unread_state()
-	inbox_page.visible = false
-	detail_page.visible = true
-	detail_image.visible = index > 0
-	long_email_scroll.visible = index == 0
-	return_button.visible = index == 0
-	embedded_return_button.visible = index > 0
-	if index == 0:
-		long_email_content.texture = LONG_EMAIL_01
-		long_email_scroll.scroll_vertical = 0
-	else:
-		detail_image.texture = FULL_EMAIL_IMAGES[index - 1]
-	_update_weekly_report_values(index == WEEKLY_REPORT_EMAIL_INDEX)
+	var texture := open_textures[index]
+	reading_image.texture = texture
+	var art_height := READING_WIDTH * texture.get_height() / texture.get_width()
+	reading_image.size = UIArt.px(Vector2(READING_WIDTH, art_height))
+	var column: Control = reading_image.get_parent()
+	column.custom_minimum_size = UIArt.px(Vector2(READING_RECT.size.x, art_height + READING_BOTTOM_MARGIN))
+	reading_scroll.scroll_vertical = 0
+	_update_weekly_report_values(index == WEEKLY_REPORT_INDEX)
+	_refresh_inbox_rows()
+	_set_reading_open(true)
+
+
+func _close_reading_page() -> void:
+	_set_reading_open(false)
+
+
+func _set_reading_open(open: bool, instant: bool = false) -> void:
+	reading_open = open
+	if slide_tween:
+		slide_tween.kill()
+	var hidden_x := UIArt.px(CARD_ART.x) * 1.02
+	var target_x := 0.0 if open else hidden_x
+	if instant:
+		reading_page.position.x = target_x
+		reading_page.visible = open
+		return
+	reading_page.visible = true
+	if open:
+		reading_page.position.x = hidden_x
+	var start_x := reading_page.position.x
+	var slide := func(t: float) -> void:
+		reading_page.position.x = lerpf(start_x, target_x, WidgetPopup._cubic_bezier(Vector4(0.25, 0.9, 0.3, 1.0), t))
+	slide_tween = create_tween()
+	slide_tween.tween_method(slide, 0.0, 1.0, SLIDE_TIME)
+	if not open:
+		slide_tween.finished.connect(_hide_reading_page)
+
+
+func _hide_reading_page() -> void:
+	if not reading_open:
+		reading_page.visible = false
+
 
 func _update_weekly_report_values(show_values: bool) -> void:
 	var report: Dictionary = FileManager.last_weekly_report
 	for i in range(weekly_report_labels.size()):
-		var value_label := weekly_report_labels[i]
-		value_label.visible = show_values
-		value_label.text = str(report.get(WEEKLY_REPORT_KEYS[i], "—"))
+		weekly_report_labels[i].visible = show_values
+		weekly_report_labels[i].text = str(report.get(WEEKLY_REPORT_KEYS[i], "—"))
 
-func _make_texture_rect(texture: Texture2D, rect_size: Vector2) -> TextureRect:
-	var texture_rect = TextureRect.new()
-	texture_rect.texture = texture
-	texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	texture_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	texture_rect.size = rect_size
-	return texture_rect
 
-func _position_pages(anchor_button: Control):
-	var screen_size = get_viewport_rect().size
-	var anchor_rect = anchor_button.get_global_rect()
-	var inbox_scale = _fit_scale(screen_size, WINDOW_SIZE)
-	var detail_scale = _fit_scale(screen_size, DETAIL_SIZE)
-	inbox_page.scale = Vector2.ONE * inbox_scale
-	detail_page.scale = Vector2.ONE * detail_scale
-	var inbox_size = WINDOW_SIZE * inbox_scale
-	var detail_size = DETAIL_SIZE * detail_scale
-	inbox_page.position = _anchor_position(screen_size, inbox_size, anchor_rect)
-	detail_page.position = _anchor_position(screen_size, detail_size, anchor_rect)
+func _on_back_hover(button: TextureButton, hovering: bool) -> void:
+	button.self_modulate = Color(0.9, 0.9, 0.95) if hovering else Color.WHITE
 
-func _anchor_position(screen_size: Vector2, page_size: Vector2, anchor_rect: Rect2) -> Vector2:
-	var target = Vector2(anchor_rect.end.x - page_size.x, anchor_rect.position.y - page_size.y - 10.0)
-	var max_x = maxf(8.0, screen_size.x - page_size.x - 8.0)
-	var max_y = maxf(8.0, screen_size.y - page_size.y - 8.0)
-	return Vector2(clampf(target.x, 8.0, max_x), clampf(target.y, 8.0, max_y))
 
-func _fit_scale(screen_size: Vector2, page_size: Vector2) -> float:
-	var horizontal_scale = (screen_size.x - 32.0) / page_size.x
-	var vertical_scale = (screen_size.y - 32.0) / page_size.y
-	return maxf(0.1, minf(1.0, minf(horizontal_scale, vertical_scale)))
+# --- Helpers -------------------------------------------------------------------
 
-func _on_viewport_size_changed():
-	if visible and is_instance_valid(popup_anchor):
-		_reposition_after_resize()
-
-func _reposition_after_resize():
-	await get_tree().process_frame
-	if visible and is_instance_valid(popup_anchor):
-		_position_pages(popup_anchor)
-
-func _gui_input(event: InputEvent):
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var active_page = detail_page if detail_page.visible else inbox_page
-		if not active_page.get_global_rect().has_point(event.global_position):
-			hide()
-			accept_event()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		hide()
-		accept_event()
+func _hidden_scroll(rect: Rect2) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.position = UIArt.px(rect.position)
+	scroll.size = UIArt.px(rect.size)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	return scroll

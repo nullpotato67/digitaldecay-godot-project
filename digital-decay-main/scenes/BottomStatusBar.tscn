@@ -1,61 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/bottom_status_bar.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/final/bars/bar_startbutton.png" id="2_start"]
-[ext_resource type="Texture2D" path="res://assets/final/bars/bar_mailbutton.png" id="3_mail"]
-[ext_resource type="Texture2D" path="res://assets/final/bars/bar_newsbutton.png" id="4_news"]
-[ext_resource type="Texture2D" path="res://assets/final/bars/bar_calendarbutton.png" id="5_calendar"]
 
-[node name="BottomStatusBar" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 64)
-layout_mode = 2
+[node name="BottomStatusBar" type="Control"]
+custom_minimum_size = Vector2(0, 60.5)
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("1_script")
-
-[node name="Layout" type="HBoxContainer" parent="."]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="StartButton" type="TextureButton" parent="Layout"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(36, 32)
-layout_mode = 2
-tooltip_text = "Power"
-texture_normal = ExtResource("2_start")
-
-[node name="Spacer" type="Control" parent="Layout"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="StatusItems" type="HBoxContainer" parent="Layout"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="MailButton" type="TextureButton" parent="Layout/StatusItems"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(30, 32)
-layout_mode = 2
-tooltip_text = "Mail"
-texture_normal = ExtResource("3_mail")
-
-[node name="NewsButton" type="TextureButton" parent="Layout/StatusItems"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(30, 32)
-layout_mode = 2
-tooltip_text = "News"
-texture_normal = ExtResource("4_news")
-
-[node name="CalendarButton" type="TextureButton" parent="Layout/StatusItems"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(30, 32)
-layout_mode = 2
-tooltip_text = "Calendar"
-texture_normal = ExtResource("5_calendar")
-
-[node name="TimeLabel" type="Label" parent="Layout/StatusItems"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "Day 1, 9:00 AM"
-vertical_alignment = 1

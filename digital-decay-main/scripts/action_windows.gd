@@ -382,10 +382,12 @@ func _run_progress(background_name: String, action: String, drive_id: String, li
 	progress_tween.tween_method(_set_progress, 0.0, 1.0, duration)
 	for i in range(lines.size()):
 		progress_tween.parallel().tween_callback(_add_detail_line.bind(str(lines[i]))).set_delay(duration * float(i) / lines.size())
-	progress_tween.finished.connect(func():
-		is_running = false
-		on_done.call()
-	)
+	progress_tween.finished.connect(_on_progress_finished.bind(on_done))
+
+
+func _on_progress_finished(on_done: Callable) -> void:
+	is_running = false
+	on_done.call()
 
 
 func _show_finished(background_name: String) -> void:

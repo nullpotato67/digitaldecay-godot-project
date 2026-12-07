@@ -231,10 +231,7 @@ func _build_interface() -> void:
 	close_dot.size = Vector2.ONE * UIArt.px(CLOSE_RADIUS * 2.0)
 	close_dot.position = UIArt.px(CLOSE_CENTER) - close_dot.size * 0.5
 	close_dot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	close_dot.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			close_manage_storage()
-	)
+	close_dot.gui_input.connect(_on_close_dot_input)
 	close_dot.tooltip_text = "Close Manage Storage"
 	window.add_child(close_dot)
 
@@ -782,3 +779,8 @@ func _trim_percent(value: float) -> String:
 
 func _fill(control: Control) -> void:
 	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _on_close_dot_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		close_manage_storage()

@@ -210,13 +210,9 @@ func reset_workstation():
 	var manage_screen = scene.get_node_or_null("ManageStorageScreen")
 	if manage_screen and manage_screen.has_method("force_close"):
 		manage_screen.force_close()
-	for popup_name in ["CalendarPopup", "NewsPopup", "MailPopup"]:
-		var popup = scene.get_node_or_null(popup_name)
-		if popup:
-			popup.hide()
 	var bottom_bar = scene.get_node_or_null("BottomBar")
-	if bottom_bar and bottom_bar.has_method("close_power_menu"):
-		bottom_bar.close_power_menu()
+	if bottom_bar and bottom_bar.has_method("close_all_widgets"):
+		bottom_bar.close_all_widgets(true)
 
 func _on_day_transition_started(_new_day: int):
 	reset_workstation()
