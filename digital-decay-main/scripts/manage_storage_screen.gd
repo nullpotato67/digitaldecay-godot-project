@@ -37,6 +37,7 @@ const BAR_POS := Vector2(802, 433)
 const BAR_SIZE := Vector2(1992, 96)
 const BAR_TRACK_COLOR := Color8(194, 188, 210)
 const BAR_FILL_COLOR := Color8(88, 93, 246)
+const DEGRADATION_TITLE_POS := Vector2(2203, 701)   # cap top-left
 const METRIC_POSITIONS: Array[Vector2] = [Vector2(846, 768), Vector2(1524, 768), Vector2(2200, 768)]
 const RATING_CENTERS_Y: Array[float] = [982.0, 1093.0, 1203.0, 1314.0]
 const RATING_SEGMENT_X: Array[float] = [1253.0, 1539.0, 1823.0, 2106.0, 2392.0]
@@ -283,6 +284,11 @@ func _build_stats_page() -> Control:
 	bar_fill.position = bar_track.position
 	page.add_child(bar_fill)
 
+	# Third card title, drawn here (the art had a typo: "Degration").
+	var degradation_title := _cap_label(34.0, Color("#5a5a5f"), UIArt.font_regular(), DEGRADATION_TITLE_POS, 600.0, HORIZONTAL_ALIGNMENT_LEFT)
+	degradation_title.text = "Daily Degradation Rate"
+	page.add_child(degradation_title)
+
 	for position_art in METRIC_POSITIONS:
 		var metric := _cap_label(72.0, TEXT_DARK, UIArt.font_bold(), position_art, 600.0, HORIZONTAL_ALIGNMENT_LEFT)
 		page.add_child(metric)
@@ -472,8 +478,6 @@ func _update_drive_stats() -> void:
 		if file.is_verified:
 			verified += 1
 	var average_integrity := integrity_total / files.size() if not files.is_empty() else 100.0
-	var security := float(healthy) / files.size() if not files.is_empty() else 1.0
-	var accessibility := float(verified) / files.size() if not files.is_empty() else 1.0
 
 	used_label.text = "%s of %s used" % [_format_size(used_gb), _format_size(max_gb)]
 	var bar_size: Vector2 = UIArt.px(BAR_SIZE)
@@ -483,10 +487,10 @@ func _update_drive_stats() -> void:
 	metric_labels[0].text = "%.0f%%" % average_integrity
 	metric_labels[1].text = "%.0f%%" % selected_drive.storage_integrity
 	metric_labels[2].text = _trim_percent(GameBalance.storage_daily_decay(DRIVE_IDS[index]))
-	_set_rating(0, 1.0 - used_ratio)           # Capacity: free space left
-	_set_rating(1, security)                   # Security: files not corrupted
-	_set_rating(2, accessibility)              # Accessibility: files verified
-	_set_rating(3, average_integrity / 100.0)  # Performance: average integrity
+	# Each storage's own Capacity / Security / Accessibility / Performance levels (out of 5).
+	var levels: Array = GameBalance.storage_levels(DRIVE_IDS[index])
+	for row in range(levels.size()):
+		_set_rating(row, float(levels[row]) / 5.0)
 
 
 ## 0..1 -> 10 points over 5 segments (each segment holds 0, 1 or 2 points).

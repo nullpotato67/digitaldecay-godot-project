@@ -45,7 +45,18 @@ const OPEN_GRID_COLUMNS: int = 3
 const SLIDE_SECONDS: float = 0.38
 const FADE_SECONDS: float = 0.25
 const NAME_ROW_OFFSET: float = 168.0     # name row center below a folder's top
-const LOCK_COLOR := Color(0.62, 0.62, 0.68)
+# Folder names are painted in the art; these place the padlock right after each name.
+const NAME_RIGHT_EDGES: Array[float] = [497.0, 515.0, 529.0, 476.0, 231.0]
+const NAME_BASELINE: float = 191.0
+const LOCK_ICON_SIZE := Vector2(40, 52)
+const GRAYSCALE_SHADER := """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+	COLOR = vec4(vec3(g * 0.92 + 0.06), c.a);
+}
+"""
 
 var art_root: Control
 var drive_layers: Array[TextureRect] = []   # one per drive, back (internal) to front (usb)
@@ -54,8 +65,7 @@ var state_tops: Array = []                  # [state] -> Array[float] folder top
 var lock_rows: Array[Control] = []
 var lock_labels: Array[Label] = []
 var lock_icons: Array[Control] = []
-var lock_bars: Array[ColorRect] = []
-var lock_bar_fills: Array[ColorRect] = []
+var _grayscale: ShaderMaterial
 var capacity_root: Control
 var capacity_bar_bg: Panel
 var capacity_bar_fill: Panel
@@ -177,6 +187,7 @@ func _build_folder_art() -> void:
 ## Lock icon + "Repairing · m:ss" on the folder's name row and a thin progress
 ## bar along the bottom of its visible strip (Storage Network hover reference).
 func _build_lock_badge(layer: TextureRect) -> void:
+	var drive := drive_layers.size() - 1
 	var row := Control.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.visible = false
@@ -184,27 +195,18 @@ func _build_lock_badge(layer: TextureRect) -> void:
 	var label := UIArt.label("", 34.0, Color.WHITE, UIArt.font_semibold())
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = UIArt.px(Vector2(700, 80))
-	label.position = UIArt.px(Vector2(1210 - 700, NAME_ROW_OFFSET - 40))
+	label.size = UIArt.px(Vector2(800, 80))
+	label.position = UIArt.px(Vector2(1210 - 800, NAME_ROW_OFFSET - 40))
 	row.add_child(label)
+	# Padlock right after the folder name, as tall as the name's capitals.
 	var icon := LockIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.size = UIArt.px(Vector2(30, 36))
+	icon.size = UIArt.px(LOCK_ICON_SIZE)
+	icon.position = UIArt.px(Vector2(NAME_RIGHT_EDGES[drive] + 26.0, NAME_BASELINE - LOCK_ICON_SIZE.y))
 	row.add_child(icon)
 	lock_icons.append(icon)
-	var bar := ColorRect.new()
-	bar.color = Color(1, 1, 1, 0.25)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(bar)
-	var fill := ColorRect.new()
-	fill.color = Color.WHITE
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(fill)
 	lock_rows.append(row)
 	lock_labels.append(label)
-	lock_bars.append(bar)
-	lock_bar_fills.append(fill)
-
 
 ## Small padlock drawn in code (sits left of the "Repairing" text).
 class LockIcon extends Control:
@@ -214,15 +216,6 @@ class LockIcon extends Control:
 		var radius := size.x * 0.32
 		draw_arc(Vector2(size.x * 0.5, size.y * 0.45), radius, PI, TAU, 16, Color.WHITE, size.x * 0.16, true)
 
-
-func _place_lock_icon(drive: int) -> void:
-	var label := lock_labels[drive]
-	var font: Font = label.get_theme_font("font")
-	var font_size: int = label.get_theme_font_size("font_size")
-	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var icon := lock_icons[drive]
-	icon.position = Vector2(label.position.x + label.size.x - text_width - icon.size.x - 6.0, label.position.y + (label.size.y - icon.size.y) * 0.5)
-	icon.queue_redraw()
 
 
 func _is_locked(drive: int) -> bool:
@@ -240,31 +233,19 @@ func _first_unlocked(preferred: int) -> int:
 
 
 func _process(_delta: float) -> void:
-	# Keep the lock badges (time left / progress) current.
+	# Locked folders turn grey and show the repair time left.
 	for drive in range(DRIVE_IDS.size()):
 		var locked := _is_locked(drive)
 		lock_rows[drive].visible = locked
-		drive_layers[drive].self_modulate = LOCK_COLOR if locked else Color.WHITE
+		drive_layers[drive].material = _grayscale_material() if locked else null
 		if not locked:
 			continue
 		var card := drive_cards[drive]
-		var state := maxi(shown_state, 0)
-		var tops: Array = state_tops[state]
-		var strip_bottom: float = float(tops[drive + 1]) if drive + 1 < tops.size() else FOLDER_BOTTOM
-		var strip := strip_bottom - float(tops[drive])
-		lock_bars[drive].position = UIArt.px(Vector2(0, strip - 10.0))
-		lock_bars[drive].size = UIArt.px(Vector2(1288, 10))
 		if card.is_repairing:
-			var total := StorageItemCard.STORAGE_REPAIR_DURATION_SECONDS
-			var left := card.repair_time_remaining
-			lock_labels[drive].text = "Repairing · %d:%02d" % [int(left) / 60, int(left) % 60]
-			lock_bar_fills[drive].size = Vector2(lock_bars[drive].size.x * clampf(1.0 - left / total, 0.0, 1.0), lock_bars[drive].size.y)
-			lock_bars[drive].visible = true
-			_place_lock_icon(drive)
+			var left := int(ceil(card.repair_time_remaining))
+			lock_labels[drive].text = "Repair time remaining: %02d:%02d" % [left / 60, left % 60]
 		else:
 			lock_labels[drive].text = "Unavailable"
-			lock_bars[drive].visible = false
-			_place_lock_icon(drive)
 	if shown_state >= 0 and _is_locked(shown_state) and not open_view.visible:
 		_show_state(_first_unlocked(0))
 
@@ -565,3 +546,12 @@ func _get_drive_card(location_id: String) -> StorageItemCard:
 		"usb":
 			return %USBCard
 	return null
+
+
+func _grayscale_material() -> ShaderMaterial:
+	if _grayscale == null:
+		var shader := Shader.new()
+		shader.code = GRAYSCALE_SHADER
+		_grayscale = ShaderMaterial.new()
+		_grayscale.shader = shader
+	return _grayscale

@@ -54,6 +54,19 @@ static func storage_capacity_gb(storage_id: String) -> float:
 static func storage_speed(storage_id: String) -> float:
 	return float(STORAGES.get(storage_id, {}).get("speed", 1.0))
 
+## Storage Stats levels out of 5 (half steps), from the StorageStats art:
+## [Capacity, Security, Accessibility, Performance]. Kept here so upgrades can raise them.
+const STORAGE_LEVELS := {
+	"internal": [2.0, 2.5, 5.0, 5.0],
+	"external": [3.0, 3.5, 4.0, 3.5],
+	"cloud": [4.0, 3.0, 2.0, 3.0],
+	"local": [4.5, 3.5, 2.5, 4.0],
+	"usb": [1.0, 4.0, 4.0, 2.0],
+}
+
+static func storage_levels(storage_id: String) -> Array:
+	return STORAGE_LEVELS.get(storage_id, [0.0, 0.0, 0.0, 0.0])
+
 static func storage_daily_decay(storage_id: String) -> float:
 	return float(STORAGES.get(storage_id, {}).get("daily_decay", 0.0))
 
