@@ -1,8 +1,0 @@
-[gd_resource type="Theme" load_steps=2 format=3 uid="uid://ccouginn3kulf"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fngce"]
-bg_color = Color(0.09129103, 0.23678893, 0.18768308, 1)
-
-[resource]
-PanelContainer/styles/panel = SubResource("StyleBoxFlat_fngce")
-VBoxContainer/constants/separation = 4

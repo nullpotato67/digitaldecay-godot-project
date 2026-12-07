@@ -1,11 +1,7 @@
-[gd_scene load_steps=12 format=3 uid="uid://ypakjx4wd2fn"]
+[gd_scene load_steps=8 format=3 uid="uid://ypakjx4wd2fn"]
 
 [ext_resource type="Script" uid="uid://1r1j0kujt0fk" path="res://scripts/mid_archive_workspace.gd" id="1_xdt7v"]
 [ext_resource type="Texture2D" uid="uid://ccvm5xb3vc44e" path="res://assets/downarror.png" id="2_87gbf"]
-[ext_resource type="PackedScene" uid="uid://doeis71mjm5hr" path="res://scenes/Accept_Progress_Dialog.tscn" id="3_qu033"]
-[ext_resource type="PackedScene" uid="uid://dnt2jvjoxwcqp" path="res://scenes/UAC_Repair_Dialog.tscn" id="4_hrg7c"]
-[ext_resource type="PackedScene" uid="uid://dwxtxsdntlun7" path="res://scenes/storage_dialog.tscn" id="5_84fuf"]
-[ext_resource type="PackedScene" path="res://scenes/Delete_Confirmation_Dialog.tscn" id="6_delete"]
 [ext_resource type="Texture2D" path="res://assets/final/screens/midpanel/Verify.png" id="7_verify_button"]
 [ext_resource type="Texture2D" path="res://assets/final/screens/midpanel/Repair.png" id="8_repair_button"]
 [ext_resource type="Texture2D" path="res://assets/final/screens/midpanel/CreateBackup.png" id="9_backup_button"]
@@ -219,39 +215,3 @@ stretch_mode = 0
 
 [node name="WorkspaceModalLayer" type="CanvasLayer" parent="."]
 layer = 50
-
-[node name="AcceptDialog" parent="WorkspaceModalLayer" instance=ExtResource("3_qu033")]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="UACRepairDialog" parent="WorkspaceModalLayer" instance=ExtResource("4_hrg7c")]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="StorageDialog" parent="WorkspaceModalLayer" instance=ExtResource("5_84fuf")]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="DeleteConfirmationDialog" parent="WorkspaceModalLayer" instance=ExtResource("6_delete")]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
