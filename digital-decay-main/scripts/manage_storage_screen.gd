@@ -51,6 +51,7 @@ const REPAIR_CARD_POS := Vector2(806, 490)
 const REPAIR_CANCEL_POS := Vector2(970, 978)
 const REPAIR_CONFIRM_POS := Vector2(1473, 978)
 const REPAIR_ESTIMATE_CENTER := Vector2(1437, 880)
+const REPAIR_ESTIMATE_CAP_TOP: float = 860.0   # card body line cap top (812) + one line
 
 # Full Storage Scan
 const SCAN_ROW_CENTERS_Y: Array[float] = [333.0, 467.0, 600.0]
@@ -399,11 +400,13 @@ func _build_repair_confirmation() -> void:
 	repair_overlay.add_child(_art_rect("shade.png", Vector2.ZERO))
 	repair_card = _art_rect("repair_ExternalDrive.png", REPAIR_CARD_POS)
 	repair_overlay.add_child(repair_card)
-	repair_estimate_label = UIArt.label("Estimated time: 1 min", 46.0, TEXT_DARK)
+	# Same size/colour as the card's "Storage will be unavailable..." line, one line below it,
+	# snapped to whole pixels so it renders sharp.
+	repair_estimate_label = UIArt.label("Estimated time: 1 min", 40.0, Color("#1d1d25"))
 	repair_estimate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	repair_estimate_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	repair_estimate_label.size = UIArt.px(Vector2(1100, 70))
-	repair_estimate_label.position = UIArt.px(REPAIR_ESTIMATE_CENTER - Vector2(550, 35))
+	var estimate_font_size: int = repair_estimate_label.get_theme_font_size("font_size")
+	repair_estimate_label.size = Vector2(round(UIArt.px(1100.0)), round(estimate_font_size * 1.4))
+	repair_estimate_label.position = Vector2(round(UIArt.px(REPAIR_ESTIMATE_CENTER.x - 550.0)), round(UIArt.px(REPAIR_ESTIMATE_CAP_TOP) - 0.242 * estimate_font_size))
 	repair_overlay.add_child(repair_estimate_label)
 	var cancel := _art_button("repair_cancel.png", REPAIR_CANCEL_POS)
 	cancel.pressed.connect(_on_cancel_repair_confirmation)
@@ -525,7 +528,7 @@ func _on_repair_button_pressed() -> void:
 	# The Internal Drive art includes its 200 px shadow; the others do not.
 	var shadow := (texture.get_size() - Vector2(1263, 676)) * 0.5
 	repair_card.position = UIArt.px(REPAIR_CARD_POS - shadow)
-	repair_estimate_label.text = "Estimated time: %s" % _format_duration(StorageItemCard.STORAGE_REPAIR_DURATION_SECONDS)
+	repair_estimate_label.text = "Estimated time: %s" % _format_duration(selected_drive.get_repair_duration())
 	repair_overlay.show()
 	repair_overlay.move_to_front()
 

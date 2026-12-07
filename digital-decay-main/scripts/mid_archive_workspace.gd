@@ -139,7 +139,7 @@ func _update_display_info():
 	
 	var file = current_inspecting_file
 	file_icon.texture = FileIcons.get_icon(file, true)
-	file_name_value.text = file.title
+	UIArt.fit_file_name(file_name_value, file.title)
 	file_subject_value.text = file.subject if not file.subject.is_empty() else file.file_type.capitalize()
 	file_size_value.text = file.get_formatted_size()
 	file_created_value.text = file.created_date if not file.created_date.is_empty() else "—"

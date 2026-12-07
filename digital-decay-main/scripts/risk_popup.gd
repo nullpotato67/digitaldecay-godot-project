@@ -114,6 +114,7 @@ func _build_card(file: FileItem) -> Control:
 	title.size = Vector2(UIArt.px(800.0), UIArt.px(80.0))
 	title.position = Vector2(UIArt.px(82.0), UIArt.px(TITLE_CENTER_Y - 40.0))
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIArt.fit_file_name(title, file.title)
 	background.add_child(title)
 
 	var values := [

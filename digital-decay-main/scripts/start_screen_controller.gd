@@ -179,6 +179,7 @@ func _play_startup_sound() -> void:
 	if startup_sound == null:
 		startup_sound = AudioStreamPlayer.new()
 		startup_sound.stream = load("res://assets/audio/sfx/starting_screen.mp3")
+		startup_sound.pitch_scale = 0.94   # slightly lower
 		add_child(startup_sound)
 	startup_sound.stop()
 	startup_sound.play()

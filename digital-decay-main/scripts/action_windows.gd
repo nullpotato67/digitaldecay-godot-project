@@ -118,6 +118,7 @@ func open_repair(file: FileItem) -> void:
 	_begin("repair", file)
 	_show_window("repair_ask", LARGE)
 	var name_label := _cap_label(file.title, 50.0, TEXT_DARK, UIArt.font_regular(), REPAIR_FILE_POS, 1700.0)
+	UIArt.fit_file_name(name_label, file.title)
 	content.add_child(name_label)
 	_add_details_link(Rect2(1911, 797, 326, 34), false)
 	_add_button("btn_no.png", LARGE_LEFT_BUTTON, close)
@@ -129,7 +130,10 @@ func open_delete(file: FileItem) -> void:
 	_show_window("delete_ask", LARGE)
 	var values := [file.title, str(file.backups), "Day %d" % file.last_verified_day if file.is_verified else "Never"]
 	for i in range(values.size()):
-		content.add_child(_cap_label(values[i], 45.0, TEXT_DARK, UIArt.font_regular(), Vector2(DELETE_VALUES_X, DELETE_VALUE_TOPS[i]), 1300.0))
+		var value_label := _cap_label(values[i], 45.0, TEXT_DARK, UIArt.font_regular(), Vector2(DELETE_VALUES_X, DELETE_VALUE_TOPS[i]), 1300.0)
+		if i == 0:
+			UIArt.fit_file_name(value_label, file.title)
+		content.add_child(value_label)
 	if file.backups <= 0:
 		content.add_child(_art_rect("primary_warning.png", PRIMARY_WARNING_POS))
 	_add_button("btn_no.png", LARGE_LEFT_BUTTON, close)
@@ -184,7 +188,10 @@ func _show_verify_result() -> void:
 	for i in range(values.size()):
 		var color := TEXT_WARN if i == 5 and file.snapshot_threat_detected else TEXT_DARK
 		# verify_result has no shadow margin, so its art coordinates are the ref coordinates.
-		content.add_child(_cap_label(values[i], 45.0, color, UIArt.font_regular(), Vector2(RESULT_VALUES_X, RESULT_VALUE_TOPS[i]), 1100.0))
+		var value_label := _cap_label(values[i], 45.0, color, UIArt.font_regular(), Vector2(RESULT_VALUES_X, RESULT_VALUE_TOPS[i]), 1100.0)
+		if i == 0:
+			UIArt.fit_file_name(value_label, file.title)
+		content.add_child(value_label)
 	_add_button("btn_finish.png", LARGE_RIGHT_BUTTON, close)
 
 

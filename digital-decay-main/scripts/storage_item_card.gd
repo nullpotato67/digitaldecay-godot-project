@@ -54,11 +54,16 @@ func _process(delta: float):
 	if repair_time_remaining <= 0.0:
 		_finish_storage_repair()
 
+## Repair time for this drive (45-90 s, from its Performance level).
+func get_repair_duration() -> float:
+	var storage_id := GameBalance.storage_id_for_name(drive_name)
+	return GameBalance.storage_repair_seconds(storage_id) if not storage_id.is_empty() else STORAGE_REPAIR_DURATION_SECONDS
+
 func begin_storage_repair() -> bool:
 	if is_repairing or is_weather_unavailable:
 		return false
 	is_repairing = true
-	repair_time_remaining = STORAGE_REPAIR_DURATION_SECONDS
+	repair_time_remaining = get_repair_duration()
 	update_display()
 	repair_state_changed.emit(self)
 	return true

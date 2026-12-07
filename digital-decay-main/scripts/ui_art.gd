@@ -73,3 +73,32 @@ static func label(text: String, art_font_px: float, color: Color, font: Font = n
 	result.add_theme_font_size_override("font_size", maxi(int(round(art_font_px * ART_SCALE)), 8))
 	result.add_theme_color_override("font_color", color)
 	return result
+
+
+## Long file names shortened in the middle, keeping the end and extension:
+## "Soundspace_web_arc...2009.zip". max_width in screen px.
+static func middle_ellipsis(text: String, font: Font, font_size: int, max_width: float) -> String:
+	if font == null or max_width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
+		return text
+	var dot := text.rfind(".")
+	var extension_length := text.length() - dot if dot > 0 and text.length() - dot <= 6 else 0
+	var tail_length := mini(extension_length + 5, text.length() - 1)
+	while tail_length > extension_length:
+		var tail := text.substr(text.length() - tail_length)
+		var head_length := 0
+		while head_length < text.length() - tail_length:
+			var candidate := text.substr(0, head_length + 1) + "..." + tail
+			if font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+				break
+			head_length += 1
+		if head_length >= 3:
+			return text.substr(0, head_length) + "..." + tail
+		tail_length -= 1
+	return text.substr(0, 3) + "..." + text.substr(text.length() - extension_length)
+
+
+## Put a file name into a label, shortened in the middle to the label's width.
+static func fit_file_name(label: Label, text: String, width_factor: float = 1.0) -> void:
+	var font: Font = label.get_theme_font("font")
+	var font_size: int = label.get_theme_font_size("font_size")
+	label.text = middle_ellipsis(text, font, font_size, label.size.x * width_factor - 2.0)

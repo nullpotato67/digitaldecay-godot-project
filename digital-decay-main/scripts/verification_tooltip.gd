@@ -45,7 +45,8 @@ func show_for(file: FileItem, card: Control) -> void:
 		return
 	_owner = card
 	_icon.texture = load(_icon_path(file))
-	_title_label.text = file.title
+	# Up to two lines; long names are shortened in the middle, keeping the extension.
+	UIArt.fit_file_name(_title_label, file.title, 1.85)
 	var values := [
 		"%.0f%%" % file.snapshot_integrity,
 		file.snapshot_format_status if not file.snapshot_format_status.is_empty() else "—",

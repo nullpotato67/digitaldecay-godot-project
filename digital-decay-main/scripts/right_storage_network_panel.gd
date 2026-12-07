@@ -56,7 +56,9 @@ shader_type canvas_item;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
 	float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-	COLOR = vec4(vec3(g * 0.92 + 0.06), c.a);
+	// lighter grey with a slight cool purple tint
+	vec3 grey = vec3(g * 0.6 + 0.38);
+	COLOR = vec4(grey * vec3(0.92, 0.91, 1.0), c.a);
 }
 """
 

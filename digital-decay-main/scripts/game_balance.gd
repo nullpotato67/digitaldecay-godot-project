@@ -64,6 +64,18 @@ const STORAGE_LEVELS := {
 	"usb": [1.0, 4.0, 4.0, 2.0],
 }
 
+## Storage repair time: faster for higher Performance level (5 -> 45 s, 1 -> 90 s).
+## Internal 45 s, Local Server 56 s, External 62 s, Cloud 68 s, USB 79 s.
+static func storage_repair_seconds(storage_id: String) -> float:
+	var performance: float = float(storage_levels(storage_id)[3])
+	return round(90.0 - (clampf(performance, 1.0, 5.0) - 1.0) / 4.0 * 45.0)
+
+static func storage_id_for_name(display_name: String) -> String:
+	for storage_id in STORAGES:
+		if STORAGES[storage_id].get("name", "") == display_name:
+			return storage_id
+	return ""
+
 static func storage_levels(storage_id: String) -> Array:
 	return STORAGE_LEVELS.get(storage_id, [0.0, 0.0, 0.0, 0.0])
 

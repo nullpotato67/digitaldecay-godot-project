@@ -180,23 +180,42 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		"from_location": file_data.stored_location if "stored_location" in file_data else ""
 	}
 	
-	# Create temporary drag preview UI following the cursor
+	# Drag preview: our arrow cursor with its tip at the mouse (so a cursor is
+	# always visible while dragging), then the file icon and its name.
+	var preview := Control.new()
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var preview_panel = PanelContainer.new()
+	preview_panel.position = Vector2(14, 10)
 	var preview_layout = HBoxContainer.new()
-	
+
 	var preview_icon = TextureRect.new()
 	if file_icon and file_icon.texture:
 		preview_icon.texture = file_icon.texture
 	preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview_icon.custom_minimum_size = Vector2(24, 24)
-	
+
 	var preview_label = Label.new()
-	preview_label.text = file_name_label.text if file_name_label else file_data.title
-	
+	var label_font: Font = preview_label.get_theme_font("font")
+	var label_size: int = preview_label.get_theme_font_size("font_size")
+	preview_label.text = UIArt.middle_ellipsis(file_data.title, label_font, label_size, 220.0)
+
 	preview_layout.add_child(preview_icon)
 	preview_layout.add_child(preview_label)
 	preview_panel.add_child(preview_layout)
-	
-	set_drag_preview(preview_panel)
+	preview.add_child(preview_panel)
+
+	var arrow_texture: Texture2D = load(CustomCursor.CURSOR_PATH)
+	if arrow_texture:
+		var arrow := TextureRect.new()
+		arrow.texture = arrow_texture
+		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		arrow.stretch_mode = TextureRect.STRETCH_SCALE
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var arrow_scale := UIArt.ART_SCALE * CustomCursor.CURSOR_SIZE
+		arrow.size = arrow_texture.get_size() * arrow_scale
+		arrow.position = -CustomCursor.HOTSPOT_ART * arrow_scale
+		preview.add_child(arrow)
+
+	set_drag_preview(preview)
 	return drag_data
