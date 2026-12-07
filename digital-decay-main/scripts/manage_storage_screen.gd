@@ -34,6 +34,9 @@ const SIDE_CENTERS_Y: Array[float] = [321.0, 420.0, 520.0, 620.0, 719.0]
 const SIDE_SIZE_RIGHT_X: float = 657.0
 const USED_TEXT_RIGHT := Vector2(2790, 371)    # x = right edge, y = cap top
 const BAR_POS := Vector2(802, 433)
+const BAR_SIZE := Vector2(1992, 96)
+const BAR_TRACK_COLOR := Color8(194, 188, 210)
+const BAR_FILL_COLOR := Color8(88, 93, 246)
 const METRIC_POSITIONS: Array[Vector2] = [Vector2(846, 768), Vector2(1524, 768), Vector2(2200, 768)]
 const RATING_CENTERS_Y: Array[float] = [982.0, 1093.0, 1203.0, 1314.0]
 const RATING_SEGMENT_X: Array[float] = [1253.0, 1539.0, 1823.0, 2106.0, 2392.0]
@@ -103,7 +106,7 @@ var stats_background: TextureRect
 var side_buttons: Array[TextureButton] = []
 var side_size_labels: Array[Label] = []
 var used_label: Label
-var bar_fill: NinePatchRect
+var bar_fill: Panel
 var metric_labels: Array[Label] = []
 var rating_segments: Array = []   # [row] -> Array[TextureRect]
 var repair_button: TextureButton
@@ -271,12 +274,13 @@ func _build_stats_page() -> Control:
 	used_label = _cap_label(33.0, TEXT_DARK, UIArt.font_regular(), USED_TEXT_RIGHT, 900.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	page.add_child(used_label)
 
-	page.add_child(_art_rect("bar_base.png", BAR_POS))
-	bar_fill = NinePatchRect.new()
-	bar_fill.texture = load(ROOT + "bar_fill.png")
-	bar_fill.patch_margin_left = 48
-	bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_fill.position = UIArt.px(BAR_POS)
+	# Used-space bar: rounded pills drawn in code (the bar art was only a reference).
+	var bar_track := _pill(BAR_TRACK_COLOR, 0.0)
+	bar_track.position = UIArt.px(BAR_POS)
+	bar_track.size = UIArt.px(BAR_SIZE)
+	page.add_child(bar_track)
+	bar_fill = _pill(BAR_FILL_COLOR, 1.0)
+	bar_fill.position = bar_track.position
 	page.add_child(bar_fill)
 
 	for position_art in METRIC_POSITIONS:
@@ -472,9 +476,10 @@ func _update_drive_stats() -> void:
 	var accessibility := float(verified) / files.size() if not files.is_empty() else 1.0
 
 	used_label.text = "%s of %s used" % [_format_size(used_gb), _format_size(max_gb)]
-	var full_width: float = UIArt.px(1992.0)
+	var bar_size: Vector2 = UIArt.px(BAR_SIZE)
 	bar_fill.visible = used_ratio > 0.0 or not files.is_empty()
-	bar_fill.size = Vector2(maxf(full_width * used_ratio, UIArt.px(48.0)), UIArt.px(96.0))
+	# At least a small rounded sliver once the drive holds any file.
+	bar_fill.size = Vector2(maxf(bar_size.x * used_ratio, bar_size.y * 1.6), bar_size.y)
 	metric_labels[0].text = "%.0f%%" % average_integrity
 	metric_labels[1].text = "%.0f%%" % selected_drive.storage_integrity
 	metric_labels[2].text = _trim_percent(GameBalance.storage_daily_decay(DRIVE_IDS[index]))
@@ -784,3 +789,15 @@ func _fill(control: Control) -> void:
 func _on_close_dot_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		close_manage_storage()
+
+
+func _pill(color: Color, grow: float) -> Panel:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(int(ceil(UIArt.px(BAR_SIZE.y) * 0.5)))
+	style.set_expand_margin_all(grow)
+	style.anti_aliasing = true
+	var pill := Panel.new()
+	pill.add_theme_stylebox_override("panel", style)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pill
