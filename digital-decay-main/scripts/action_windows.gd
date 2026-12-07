@@ -30,6 +30,8 @@ const RESULT_RIGHT_BUTTON := Vector2(1525, 612)
 # Progress / details
 const PROGRESS_POS := Vector2(84, 377)
 const PROGRESS_SIZE := Vector2(1812, 79)
+const PROGRESS_TRACK_COLOR := Color8(184, 178, 206)
+const PROGRESS_FILL_COLOR := Color8(88, 93, 246)
 const DETAILS_LINK_RECT := Rect2(1579, 514, 326, 34)
 const DETAILS_TEXT_RECT := Rect2(90, 580, 1400, 210)
 # Drive rows (Storage / Backup select)
@@ -72,7 +74,7 @@ var progress_tween: Tween
 var window: Control
 var background: TextureRect
 var content: Control
-var progress_fill: NinePatchRect
+var progress_fill: Panel
 var details_label: Label
 var details_lines: Array[String] = []
 
@@ -455,15 +457,26 @@ func _center() -> void:
 
 
 func _add_progress(ratio: float) -> void:
-	content.add_child(_art_rect("progress_base.png", PROGRESS_POS))
-	progress_fill = NinePatchRect.new()
-	progress_fill.texture = load(ROOT + "progress_fill.png")
-	progress_fill.patch_margin_left = 40
-	progress_fill.patch_margin_right = 40
-	progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	progress_fill.position = UIArt.px(PROGRESS_POS)
+	# Rounded pill drawn in code (the bar art was only a reference).
+	var track := _pill(PROGRESS_TRACK_COLOR)
+	track.position = UIArt.px(PROGRESS_POS)
+	track.size = UIArt.px(PROGRESS_SIZE)
+	content.add_child(track)
+	progress_fill = _pill(PROGRESS_FILL_COLOR)
+	progress_fill.position = track.position
 	content.add_child(progress_fill)
 	_set_progress(ratio)
+
+
+func _pill(color: Color) -> Panel:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(int(ceil(UIArt.px(PROGRESS_SIZE.y) * 0.5)))
+	style.anti_aliasing = true
+	var pill := Panel.new()
+	pill.add_theme_stylebox_override("panel", style)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pill
 
 
 func _set_progress(ratio: float) -> void:
