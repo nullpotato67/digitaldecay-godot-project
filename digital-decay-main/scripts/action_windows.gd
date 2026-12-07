@@ -252,7 +252,8 @@ func _refresh_rows() -> void:
 		elif i == hovered_drive and not row.disabled:
 			state = "_hover"
 		row.texture_normal = load(ROOT + "row_%s%s.png" % [DRIVE_ASSETS[i], state])
-		var text_color := Color.WHITE if state != "" else TEXT_DARK
+		# Only the selected (blue) row uses white text; the light hover row keeps dark text.
+		var text_color := Color.WHITE if state == "_select" else TEXT_DARK
 		for label_name in ["Free%d" % i, "Total%d" % i]:
 			var label: Label = row.get_node(label_name)
 			label.add_theme_color_override("font_color", text_color)
