@@ -73,7 +73,7 @@ anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -932.92
 offset_top = -460.0
-offset_right = -557.92
+offset_right = -556.92
 offset_bottom = 460.0
 theme_override_styles/panel = SubResource("LeftPanelSkin")
 
