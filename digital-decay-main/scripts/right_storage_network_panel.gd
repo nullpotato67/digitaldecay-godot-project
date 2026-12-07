@@ -28,6 +28,7 @@ var current_selected_card: StorageItemCard = null
 # --- Folder art (measured on Storage01Ref..05Ref, panel = 1289 x 2208 art px) ---
 const DRIVE_IDS: Array[String] = ["internal", "external", "cloud", "local", "usb"]
 const FOLDER_BOTTOM: float = 1951.0
+const FOLDER_CORNER_RADIUS: float = 44.0   # bottom corner radius of the folder art
 const MANAGE_BUTTON_POSITION := Vector2(60, 1996)
 # Capacity bar + "x free of y" text for the expanded folder of each state.
 const CAPACITY_POSITIONS: Array[Vector2] = [Vector2(544, 720), Vector2(544, 964), Vector2(546, 1204), Vector2(544, 1444), Vector2(546, 1688)]
@@ -78,10 +79,19 @@ func _build_folder_art() -> void:
 	add_child(art_root)
 	art_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art_root.gui_input.connect(_on_art_gui_input)
-	folder_clip = Control.new()
+	# Mask with the folders' rounded bottom corners, so a folder sliding past
+	# the bottom of the stack is cut along the same curve instead of a straight edge.
+	var clip_panel := Panel.new()
+	var mask := StyleBoxFlat.new()
+	mask.bg_color = Color.WHITE
+	mask.corner_radius_bottom_left = int(round(UIArt.px(FOLDER_CORNER_RADIUS)))
+	mask.corner_radius_bottom_right = int(round(UIArt.px(FOLDER_CORNER_RADIUS)))
+	mask.anti_aliasing = true
+	clip_panel.add_theme_stylebox_override("panel", mask)
+	clip_panel.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	folder_clip = clip_panel
 	folder_clip.name = "FolderClip"
 	folder_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	folder_clip.clip_contents = true
 	folder_clip.anchor_right = 1.0
 	folder_clip.offset_bottom = UIArt.px(FOLDER_BOTTOM)
 	art_root.add_child(folder_clip)
