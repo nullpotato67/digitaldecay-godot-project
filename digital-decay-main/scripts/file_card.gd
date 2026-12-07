@@ -12,7 +12,7 @@ var file_data: FileItem
 const INCOMING_NAME_FONT_SIZE: int = 14
 # Grid cell size in art px (Incoming Files: 396 x 528, open drive: 378 x 524).
 var incoming_cell_art := Vector2(396, 528)
-const INCOMING_NAME_WIDTH: float = 150.0
+const INCOMING_NAME_WIDTH: float = 280.0 * 1920.0 / 4608.0   # same width as the file icon (280 art px)
 var is_incoming_card: bool = false
 
 # Hover-to-see-last-verification state.
