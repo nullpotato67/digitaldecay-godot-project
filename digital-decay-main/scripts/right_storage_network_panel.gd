@@ -43,6 +43,8 @@ const OPEN_GRID_CELL := Vector2(378, 524)
 const OPEN_GRID_COLUMNS: int = 3
 
 const SLIDE_SECONDS: float = 0.38
+const SLIDE_CURVE := Vector4(0.3, 0.7, 0.2, 1.0)   # cubic-bezier from the hover reference
+const HOVER_SETTLE_MS: int = 80   # pointer must stay on a new folder this long before it opens
 const FADE_SECONDS: float = 0.25
 const NAME_ROW_OFFSET: float = 168.0     # name row center below a folder's top
 # Folder names are painted in the art; these place the padlock right after each name.
@@ -79,6 +81,10 @@ var shown_state: int = -1         # index into DRIVE_IDS (expanded folder)
 var slide_tween: Tween
 var folder_clip: Control                  # folders never draw below FOLDER_BOTTOM
 var pending_layer_textures: Dictionary = {}   # drive -> Texture2D swapped in when its slide ends
+var slide_from: Array[float] = []
+var slide_to: Array[float] = []
+var hover_candidate: int = -1
+var hover_candidate_ms: int = 0
 
 
 func _build_folder_art() -> void:
@@ -89,6 +95,7 @@ func _build_folder_art() -> void:
 	add_child(art_root)
 	art_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art_root.gui_input.connect(_on_art_gui_input)
+	art_root.mouse_exited.connect(_on_art_mouse_exited)
 	# Mask with the folders' rounded bottom corners, so a folder sliding past
 	# the bottom of the stack is cut along the same curve instead of a straight edge.
 	var clip_panel := Panel.new()
@@ -233,6 +240,11 @@ func _first_unlocked(preferred: int) -> int:
 
 
 func _process(_delta: float) -> void:
+	if hover_candidate >= 0 and Time.get_ticks_msec() - hover_candidate_ms >= HOVER_SETTLE_MS:
+		var candidate := hover_candidate
+		hover_candidate = -1
+		if not _is_locked(candidate) and not open_view.visible:
+			_show_state(candidate)
 	# Locked folders turn grey and show the repair time left.
 	for drive in range(DRIVE_IDS.size()):
 		var locked := _is_locked(drive)
@@ -271,31 +283,33 @@ func _show_state(state: int, animate: bool = true) -> void:
 	shown_state = state
 	if slide_tween and slide_tween.is_running():
 		slide_tween.kill()
-	# A cut-short slide must still finish its texture swaps, or a tall folder
-	# image would be left hanging below the stack.
-	for pending_drive in pending_layer_textures.keys():
-		_set_layer_texture(drive_layers[pending_drive], pending_layer_textures[pending_drive])
+	# Final textures not yet applied stay pending; each layer keeps showing the
+	# taller of its current and final art while it moves, so its bottom always
+	# reaches past the stack bottom and nothing behind it can show through.
 	pending_layer_textures.clear()
 	var tops: Array = state_tops[state]
-	if animate and previous >= 0:
-		slide_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var animated := animate and previous >= 0
+	slide_from.clear()
+	slide_to.clear()
 	for drive in range(drive_layers.size()):
 		var rect := drive_layers[drive]
 		var texture: Texture2D = state_textures[state][drive]
-		var target: Vector2 = UIArt.px(Vector2(0, float(tops[drive])))
+		var target_y: float = UIArt.px(float(tops[drive]))
 		rect.visible = true
-		var growing := rect.texture == null or texture.get_height() >= rect.texture.get_height()
-		if slide_tween and animate and previous >= 0:
-			# Taller art swaps in now; shorter art swaps in once the slide ends so no gaps show.
-			if growing:
+		if not animated or rect.texture == null:
+			_set_layer_texture(rect, texture)
+			rect.position = Vector2(0, target_y)
+		else:
+			if texture.get_height() >= rect.texture.get_height():
 				_set_layer_texture(rect, texture)
 			else:
 				pending_layer_textures[drive] = texture
-				slide_tween.tween_callback(_apply_pending_texture.bind(drive)).set_delay(SLIDE_SECONDS)
-			slide_tween.tween_property(rect, "position", target, SLIDE_SECONDS)
-		else:
-			_set_layer_texture(rect, texture)
-			rect.position = target
+		slide_from.append(rect.position.y)
+		slide_to.append(target_y)
+	if animated:
+		slide_tween = create_tween()
+		slide_tween.tween_method(_slide_step, 0.0, 1.0, SLIDE_SECONDS)
+		slide_tween.finished.connect(_on_slide_finished)
 	# The capacity bar rides on the expanded folder and fades in.
 	if capacity_root.get_parent():
 		capacity_root.get_parent().remove_child(capacity_root)
@@ -309,10 +323,18 @@ func _show_state(state: int, animate: bool = true) -> void:
 		capacity_root.modulate.a = 1.0
 
 
-func _apply_pending_texture(drive: int) -> void:
-	if pending_layer_textures.has(drive):
+## One frame of the folder slide: top moves on cubic-bezier(.3,.7,.2,1)
+## (the Storage Network hover reference).
+func _slide_step(t: float) -> void:
+	var eased := WidgetPopup._cubic_bezier(SLIDE_CURVE, t)
+	for drive in range(mini(drive_layers.size(), slide_from.size())):
+		drive_layers[drive].position.y = lerpf(slide_from[drive], slide_to[drive], eased)
+
+
+func _on_slide_finished() -> void:
+	for drive in pending_layer_textures.keys():
 		_set_layer_texture(drive_layers[drive], pending_layer_textures[drive])
-		pending_layer_textures.erase(drive)
+	pending_layer_textures.clear()
 
 
 func _set_layer_texture(rect: TextureRect, texture: Texture2D) -> void:
@@ -377,8 +399,13 @@ func _on_art_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var drive := _drive_at(event.position)
 		# Hover stays on the last folder pointed at; locked folders can't be opened or hovered.
-		if drive >= 0 and not _is_locked(drive):
-			_show_state(drive)
+		# A new folder only opens once the pointer has rested on it briefly, so the
+		# stack doesn't flip back and forth at folder edges.
+		if drive < 0 or _is_locked(drive) or drive == shown_state:
+			hover_candidate = -1
+		elif drive != hover_candidate:
+			hover_candidate = drive
+			hover_candidate_ms = Time.get_ticks_msec()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var drive := _drive_at(event.position)
 		if drive >= 0 and not _is_locked(drive):
@@ -555,3 +582,7 @@ func _grayscale_material() -> ShaderMaterial:
 		_grayscale = ShaderMaterial.new()
 		_grayscale.shader = shader
 	return _grayscale
+
+
+func _on_art_mouse_exited() -> void:
+	hover_candidate = -1
