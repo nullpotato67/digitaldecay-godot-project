@@ -20,6 +20,7 @@ theme_override_styles/panel = SubResource("TransparentPanel")
 layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
 
 [node name="VBoxContainer" type="GridContainer" parent="ScrollContainer"]
 layout_mode = 2

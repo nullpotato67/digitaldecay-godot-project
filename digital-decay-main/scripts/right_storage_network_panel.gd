@@ -131,6 +131,7 @@ func _build_folder_art() -> void:
 	open_view.add_child(open_back_button)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.position = UIArt.px(Vector2(OPEN_GRID_POSITION.x, OPEN_FOLDER_TOP + OPEN_GRID_POSITION.y))
 	scroll.size = UIArt.px(Vector2(OPEN_GRID_CELL.x * OPEN_GRID_COLUMNS + 40.0, FOLDER_BOTTOM - OPEN_FOLDER_TOP - OPEN_GRID_POSITION.y - 20.0))
 	open_view.add_child(scroll)
