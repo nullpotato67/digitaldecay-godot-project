@@ -6,6 +6,7 @@ extends Node
 
 const CURSOR_PATH := "res://assets/final/cursor/Mouse.png"
 const HOTSPOT_ART := Vector2(4, 3)
+const CURSOR_SIZE: float = 0.5   # extra shrink on top of the art scale (~20 px wide at 1920x1080)
 const SHAPES: Array[Input.CursorShape] = [
 	Input.CURSOR_ARROW,
 	Input.CURSOR_POINTING_HAND,
@@ -34,7 +35,7 @@ func _apply() -> void:
 		return
 	var window_size := Vector2(get_tree().root.size)
 	var window_scale := minf(window_size.x / 1920.0, window_size.y / 1080.0)
-	var scale := UIArt.ART_SCALE * maxf(window_scale, 0.25)
+	var scale := UIArt.ART_SCALE * CURSOR_SIZE * maxf(window_scale, 0.25)
 	if absf(scale - _last_scale) < 0.01:
 		return
 	_last_scale = scale
