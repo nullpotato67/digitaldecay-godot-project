@@ -473,7 +473,7 @@ func _update_drive_stats() -> void:
 
 	used_label.text = "%s of %s used" % [_format_size(used_gb), _format_size(max_gb)]
 	var full_width: float = UIArt.px(1992.0)
-	bar_fill.visible = used_ratio > 0.0
+	bar_fill.visible = used_ratio > 0.0 or not files.is_empty()
 	bar_fill.size = Vector2(maxf(full_width * used_ratio, UIArt.px(48.0)), UIArt.px(96.0))
 	metric_labels[0].text = "%.0f%%" % average_integrity
 	metric_labels[1].text = "%.0f%%" % selected_drive.storage_integrity

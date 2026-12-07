@@ -317,8 +317,14 @@ func _update_capacity(state: int) -> void:
 	var used_ratio := 0.0 if card.max_capacity_gb <= 0.0 else clampf(card.used_capacity_gb / card.max_capacity_gb, 0.0, 1.0)
 	var inset := 3.0
 	capacity_bar_fill.position = Vector2(inset, inset)
-	capacity_bar_fill.size = Vector2(maxf((capacity_bar_bg.size.x - inset * 2.0) * used_ratio, 0.0), capacity_bar_bg.size.y - inset * 2.0)
-	capacity_bar_fill.visible = used_ratio > 0.0
+	var fill_height := capacity_bar_bg.size.y - inset * 2.0
+	var has_files := not card.stored_files.is_empty() or used_ratio > 0.0
+	# Any stored file shows at least a small rounded sliver, even if it is tiny.
+	var fill_width := (capacity_bar_bg.size.x - inset * 2.0) * used_ratio
+	if has_files:
+		fill_width = maxf(fill_width, fill_height * 1.6)
+	capacity_bar_fill.size = Vector2(fill_width, fill_height)
+	capacity_bar_fill.visible = has_files
 	capacity_text.position = UIArt.px(position_art + Vector2(0, CAPACITY_TEXT_OFFSET_Y))
 	var free_mb := maxf(card.max_capacity_gb - card.used_capacity_gb, 0.0) * 1000.0
 	capacity_text.text = "%s free of %s" % [_spaced_size(free_mb), _spaced_size(card.max_capacity_gb * 1000.0)]
