@@ -25,10 +25,6 @@ texture = ExtResource("12_left_panel")
 [sub_resource type="StyleBoxEmpty" id="TransparentPanel"]
 
 [sub_resource type="StyleBoxTexture" id="RightPanelSkin"]
-content_margin_left = 18.0
-content_margin_top = 92.0
-content_margin_right = 18.0
-content_margin_bottom = 12.0
 texture = ExtResource("13_right_panel")
 
 [node name="Main_Workstation" type="Control"]

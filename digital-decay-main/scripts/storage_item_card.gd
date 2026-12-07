@@ -8,6 +8,7 @@ extends HBoxContainer
 
 signal card_clicked(card: StorageItemCard)
 signal repair_state_changed(card: StorageItemCard)
+signal capacity_changed
 
 const DAILY_INTEGRITY_DEGRADATION: float = 0.5
 const STORAGE_REPAIR_DURATION_SECONDS: float = 60.0
@@ -116,6 +117,7 @@ func setup_drive(p_name: String, p_used_gb: float, p_max_gb: float, p_icon: Text
 
 # Refresh the UI progress bar and text.
 func update_display():
+	capacity_changed.emit()
 	var is_unavailable := is_repairing or is_weather_unavailable
 	modulate = Color(0.55, 0.55, 0.6, 1.0) if is_unavailable else Color.WHITE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if is_unavailable else Control.MOUSE_FILTER_STOP

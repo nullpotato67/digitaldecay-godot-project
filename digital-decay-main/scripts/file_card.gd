@@ -10,6 +10,8 @@ extends PanelContainer
 var file_data: FileItem
 
 const INCOMING_NAME_FONT_SIZE: int = 14
+# Grid cell size in art px (Incoming Files: 396 x 528, open drive: 378 x 524).
+var incoming_cell_art := Vector2(396, 528)
 const INCOMING_NAME_WIDTH: float = 150.0
 var is_incoming_card: bool = false
 
@@ -73,7 +75,7 @@ func _configure_layout():
 		return
 	if is_incoming_card:
 		# Measured on IncomingFilesRef: cells 396 x 528, icons 280 x 352 (art px).
-		custom_minimum_size = UIArt.px(Vector2(396, 528))
+		custom_minimum_size = UIArt.px(incoming_cell_art)
 		content_layout.vertical = true
 		content_layout.alignment = BoxContainer.ALIGNMENT_BEGIN
 		content_layout.add_theme_constant_override("separation", int(UIArt.px(24.0)))
