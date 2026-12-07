@@ -27,6 +27,8 @@ var archived_history: Array[FileItem] = []
 
 # Files the player deleted this week (counted in the weekly report).
 var weekly_deleted_count: int = 0
+## Every original file handed out this week (the weekly report is built from these).
+var week_received: Array[FileItem] = []
 # Latest weekly report values, shown in the "Weekly Report" email.
 var last_weekly_report: Dictionary = {}
 
@@ -64,6 +66,7 @@ func generate_daily_files(count: int = 6, current_day: int = 1):
 		var file := create_file_from_catalog(GameBalance.FILE_CATALOG[picks[i]], current_day, i)
 		registered_files.append(file)
 		pending_files.append(file)
+		week_received.append(file)
 
 	emit_signal("pending_files_updated", pending_files)
 
@@ -262,6 +265,7 @@ func archive_weekly_files():
 	emit_signal("pending_files_updated", pending_files)
 	archived_history.append_array(weekly_library)
 	weekly_library.clear()
+	week_received.clear()
 	print("All files for this week have been packaged and moved to the historical archive!")
 
 ## Backups = how many copies of the original file currently exist
@@ -282,27 +286,42 @@ const STORAGE_DISPLAY_NAMES := {
 	"usb": "USB",
 }
 
-## Summarize this week's work for the Weekly Report email.
+## Summarize this week's work for the Weekly Report email. Each file received
+## this week counts once, together with all of its backup copies:
+##   archived   - at least one copy is on a drive with integrity above 0%
+##   discarded  - deleted (every copy), never stored (left in Incoming Files),
+##                or lost (every stored copy decayed to 0%)
+##   integrity  - average over archived files, using each file's best copy
+##   subject    - subject archived most often
+##   storage    - drive holding the most of this week's copies (backups included)
 func _build_weekly_report() -> void:
 	var subject_counts := {}
 	var storage_counts := {}
 	var archived_count := 0
+	var discarded_count := 0
 	var integrity_total := 0.0
-	for file in weekly_library:
-		if not registered_files.has(file) or file.stored_location.is_empty():
+	for original in week_received:
+		var family := original.family_id if not original.family_id.is_empty() else original.id
+		var best_integrity := -1.0
+		for copy in registered_files:
+			var copy_family := copy.family_id if not copy.family_id.is_empty() else copy.id
+			if copy_family != family or copy.stored_location.is_empty():
+				continue
+			storage_counts[copy.stored_location] = int(storage_counts.get(copy.stored_location, 0)) + 1
+			best_integrity = maxf(best_integrity, copy.integrity)
+		if best_integrity <= 0.0:
+			discarded_count += 1
 			continue
 		archived_count += 1
-		integrity_total += file.integrity
-		var subject := file.subject if not file.subject.is_empty() else file.file_type.capitalize()
+		integrity_total += best_integrity
+		var subject := original.subject if not original.subject.is_empty() else original.file_type.capitalize()
 		subject_counts[subject] = int(subject_counts.get(subject, 0)) + 1
-		storage_counts[file.stored_location] = int(storage_counts.get(file.stored_location, 0)) + 1
-	var most_used_id := _most_common_key(storage_counts)
 	last_weekly_report = {
 		"archived": archived_count,
-		"discarded": weekly_deleted_count + pending_files.size(),
+		"discarded": discarded_count,
 		"integrity": ("%.0f%%" % (integrity_total / archived_count)) if archived_count > 0 else "—",
 		"subject": _most_common_key(subject_counts) if not subject_counts.is_empty() else "None",
-		"storage": STORAGE_DISPLAY_NAMES.get(most_used_id, "None"),
+		"storage": STORAGE_DISPLAY_NAMES.get(_most_common_key(storage_counts), "None"),
 	}
 
 func _most_common_key(counts: Dictionary) -> String:
