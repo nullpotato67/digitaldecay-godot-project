@@ -88,6 +88,7 @@ var scan_selected_kinds := {"all": true, "never": false, "stale": false}
 var scan_check_labels := {}
 var scan_queue: Array[FileItem] = []
 var manage_close_button: Button
+var risk_popup: Control
 
 func _ready():
 	visible = false
@@ -154,6 +155,8 @@ func _build_interface():
 	page_host.add_child(scan_page)
 	_build_repair_confirmation_dialog()
 	_build_scan_confirmation_dialog()
+	risk_popup = preload("res://scripts/risk_popup.gd").new()
+	add_child(risk_popup)
 
 func _build_header() -> PanelContainer:
 	var header = PanelContainer.new()
@@ -520,11 +523,16 @@ func _update_scan_selection_ui():
 	scan_estimate_label.text = "Estimated time: %d sec" % (count * 3)
 	begin_scan_button.disabled = count == 0
 
+## Files stored on drives (never files still in Incoming Files), no duplicates.
 func _get_stored_files() -> Array[FileItem]:
 	var files: Array[FileItem] = []
 	for drive in drive_cards:
-		if drive and not drive.is_weather_unavailable:
-			files.append_array(drive.stored_files)
+		if drive == null or drive.is_weather_unavailable:
+			continue
+		for file in drive.stored_files:
+			if file.stored_location.is_empty() or FileManager.pending_files.has(file) or files.has(file):
+				continue
+			files.append(file)
 	return files
 
 func _on_repair_button_pressed():
@@ -786,10 +794,12 @@ func _complete_full_scan():
 	scan_selected_label.add_theme_font_size_override("font_size", 42)
 	scan_caption_label.text = "Scan complete"
 	scan_estimate_label.hide()
-	scan_result_label.text = "%d corrupted  •  %d outdated formats  •  %d malicious" % [result["corrupted"], result["outdated"], result["malicious"]]
+	scan_result_label.text = "%d high risk  •  %d moderate risk  •  %d threats" % [result["high"], result["moderate"], result["threats"]]
 	scan_result_label.show()
 	begin_scan_button.disabled = false
 	begin_scan_button.text = "Scan Again"
+	# One warning card per High / Moderate risk file (viruses are always High).
+	risk_popup.show_files(scanned)
 
 func _add_scan_count_row(parent: VBoxContainer, title: String, kind: String):
 	var row = HBoxContainer.new()
@@ -917,6 +927,8 @@ func force_close():
 		scan_confirmation_overlay.hide()
 	if repair_confirmation_overlay:
 		repair_confirmation_overlay.hide()
+	if risk_popup:
+		risk_popup.hide()
 	_reset_scan_to_default()
 	if stats_page:
 		_show_stats_page()

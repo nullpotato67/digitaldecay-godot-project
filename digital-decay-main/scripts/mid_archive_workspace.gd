@@ -107,7 +107,7 @@ func _update_display_info():
 		return
 	
 	var file = current_inspecting_file
-	file_icon.texture = file.icon_texture
+	file_icon.texture = FileIcons.get_icon(file, true)
 	file_name_value.text = file.title
 	file_subject_value.text = file.subject if not file.subject.is_empty() else file.file_type.capitalize()
 	file_size_value.text = file.get_formatted_size()
@@ -124,25 +124,26 @@ func _on_verify_pressed():
 	var file = current_inspecting_file
 	_set_all_buttons_disabled(true)
 	
+	var on_verified := func() -> String:
+		# 1. Update the data in the background.
+		if not file.is_verified:
+			file.initialize_verification(GameCalendar.current_day)
+		else:
+			file.last_verified_day = GameCalendar.current_day
+		file.is_virus_revealed = file.is_virus
+		file.record_verification_snapshot(GameCalendar.current_day)
+		progress_dialog.set_virus_warning(file.is_virus)
+		_set_all_buttons_disabled(false)
+		_refresh_file_icons(file)
+		# 2. Show the result in the dialog.
+		return _format_verify_report(file)
 	progress_dialog.start_task(
 		"verify",
 		"System Verification - " + file.title,
 		"Verifying integrity and sector consistency...\nPlease wait.",
 		file.size_in_bytes,
-		func() -> String:
-			# 1. Update the data in the background.
-			if not file.is_verified:
-				file.initialize_verification(GameCalendar.current_day)
-			else:
-				file.last_verified_day = GameCalendar.current_day
-			file.is_virus_revealed = file.is_virus
-			file.record_verification_snapshot(GameCalendar.current_day)
-			progress_dialog.set_virus_warning(file.is_virus)
-				
-			_set_all_buttons_disabled(false)
-			
-			# 2. Leave the workspace label unchanged; display the result in the dialog.
-			return _format_verify_report(file)
+		on_verified,
+		GameBalance.action_seconds("verify", file.get_size_mb(), file.stored_location)
 	)
 
 func _on_backup_pressed():
@@ -180,10 +181,18 @@ Integrity: %.0f%%
 Format: %s
 Backups: %d
 Last Verified: Day %d
-Threats Detected: %s""" % [
+Threats Detected: %s
+Risk Status: %s Risk""" % [
 		file.title, file.integrity, file.format_status, file.backups, file.last_verified_day,
-		"1 Found" if file.is_virus or file.is_malicious else "None"
+		"1 Found" if file.is_virus or file.is_malicious else "None", file.snapshot_risk
 	]
+
+## Swap the file's icon to match its latest verification (error / virus icons).
+func _refresh_file_icons(file: FileItem) -> void:
+	file.icon_texture = FileIcons.get_icon(file)
+	FileManager.notify_file_display_changed(file)
+	if current_inspecting_file == file:
+		file_icon.texture = FileIcons.get_icon(file, true)
 
 func reset_to_drop_zone():
 	current_inspecting_file = null
@@ -225,13 +234,26 @@ func _on_delete_pressed():
 	delete_confirmation_dialog.open_dialog()
 
 func _on_delete_confirmed():
-	if pending_delete_file == null:
+	if pending_delete_file == null or progress_dialog == null:
 		return
-
-	if FileManager.delete_file(pending_delete_file):
-		reset_to_drop_zone()
-
+	var file := pending_delete_file
 	pending_delete_file = null
+	_set_all_buttons_disabled(true)
+	var on_deleted := func() -> String:
+		_set_all_buttons_disabled(false)
+		if FileManager.delete_file(file):
+			if current_inspecting_file == file:
+				reset_to_drop_zone()
+			return "%s was deleted." % file.title
+		return "%s could not be deleted." % file.title
+	progress_dialog.start_task(
+		"delete",
+		"Delete - " + file.title,
+		"Deleting file...\nPlease wait.",
+		file.size_in_bytes,
+		on_deleted,
+		GameBalance.action_seconds("delete", file.get_size_mb(), file.stored_location)
+	)
 
 ## New day / computer restart: close every workspace window and go back to the
 ## empty drop zone. An unstored file goes back to Incoming Files; a stored file

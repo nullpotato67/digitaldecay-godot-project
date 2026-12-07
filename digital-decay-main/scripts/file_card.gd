@@ -108,21 +108,24 @@ func update_card_ui():
 		if file_data.has_method("get_formatted_size"):
 			file_size_label.text = file_data.get_formatted_size()
 		else:
-			file_size_label.text = _format_file_size(file_data.size_in_bytes)
+			file_size_label.text = file_data.get_formatted_size()
 			
-	# Use the icon stored in FileItem when available.
-	if file_icon and "icon_texture" in file_data and file_data.icon_texture:
-		file_icon.texture = file_data.icon_texture
+	# Normal / error / virus icon depending on the last verification.
+	if file_icon:
+		file_icon.texture = FileIcons.get_icon(file_data)
+
+
+func _on_file_display_changed(file: FileItem) -> void:
+	if file == file_data:
+		update_card_ui()
+
+
+func _enter_tree() -> void:
+	if not FileManager.file_display_changed.is_connected(_on_file_display_changed):
+		FileManager.file_display_changed.connect(_on_file_display_changed)
 
 
 # Format bytes to human-readable string
-func _format_file_size(bytes: int) -> String:
-	if bytes < 1024 * 1024:
-		return str(snappedf(bytes / 1024.0, 0.1)) + " KB"
-	elif bytes < 1024 * 1024 * 1024:
-		return str(snappedf(bytes / (1024.0 * 1024.0), 0.1)) + " MB"
-	else:
-		return str(snappedf(bytes / (1024.0 * 1024.0 * 1024.0), 0.1)) + " GB"
 
 
 # --- DRAG CORE LOGIC ---

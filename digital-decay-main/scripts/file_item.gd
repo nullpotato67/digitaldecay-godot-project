@@ -5,7 +5,9 @@ extends Resource
 
 @export var id: String                  # Unique identifier, e.g., "file_001"
 @export var title: String               # File name, e.g., "research_paper_1998.pdf"
-@export var size_in_bytes: int          # File size in bytes, e.g., 35651584 (approx. 34MB)
+@export var size_in_bytes: int          # File size in bytes (size_mb * 1024 * 1024, kept for older code)
+@export var size_mb: float = 0.0        # File size in MB as listed in the file catalog (decimal: 1 GB = 1000 MB)
+@export var icon_kind: String = "text"  # pdf, zip, text, image, sheet, video, audio (picks the icon set)
 @export var file_type: String           # File category/type, e.g., "History", "Log", "Media"
 @export var subject: String = ""        # Human-readable subject/category shown in the workspace
 @export var content_description: String # File content summary or text preview
@@ -23,7 +25,8 @@ extends Resource
 # --- VERIFICATION & ARCHIVE DATA ---
 @export var is_verified: bool = false     # Whether the file has been verified.
 @export var integrity: float = 100.0      # Integrity percentage (80.0 to 100.0).
-@export var format_status: String = ""    # "Compatible" or "Outdated".
+@export var format_status: String = ""    # "Supported" or "Unsupported" (revealed on verification).
+@export var format_supported: bool = true # From the file catalog.
 @export var backups: int = 0              # Total copies of the original file (shared by the original and its backups).
 @export var family_id: String = ""        # id of the original file; shared by every backup made from it.
 @export var backup_name_counter: int = 0  # Used to name this file's own backups (_01, _02...).
@@ -41,6 +44,7 @@ extends Resource
 @export var snapshot_backups: int = 0
 @export var snapshot_day: int = -1
 @export var snapshot_threat_detected: bool = false
+@export var snapshot_risk: String = ""   # Low / Moderate / High at the last verification.
 
 ## Store the current verified values as the "latest verified result".
 func record_verification_snapshot(current_day: int) -> void:
@@ -50,6 +54,7 @@ func record_verification_snapshot(current_day: int) -> void:
 	snapshot_backups = backups
 	snapshot_day = current_day
 	snapshot_threat_detected = is_virus or is_malicious
+	snapshot_risk = GameBalance.risk_status(integrity, backups, format_supported, snapshot_threat_detected)
 
 ## Initialize file data on its first verification.
 func initialize_verification(current_day: int):
@@ -57,22 +62,21 @@ func initialize_verification(current_day: int):
 		return
 		
 	is_verified = true
-	# Generate initial integrity once, then apply damage accumulated before verification.
+	# Integrity is set when the file arrives (see FileManager); older saves fall back here.
 	if not integrity_initialized:
-		integrity = randf_range(76.0, 100.0)
-		integrity = maxf(integrity - pending_integrity_loss, 0.0)
+		integrity = maxf(GameBalance.roll_starting_integrity() - pending_integrity_loss, 0.0)
 		pending_integrity_loss = 0.0
 		integrity_initialized = true
 		_update_corruption_flag()
-	# Randomly choose Compatible or Outdated.
-	format_status = "Compatible" if randf() > 0.5 else "Outdated"
+	format_status = "Supported" if format_supported else "Unsupported"
 	last_verified_day = current_day
 
-## Apply daily natural degradation when Calendar or FileManager advances the day.
+## Daily degradation depends on the drive the file is stored on (files still in
+## Incoming Files do not decay). Happens whether or not the file was verified.
 func update_daily_decay():
-	if not is_verified:
+	if stored_location.is_empty():
 		return
-	apply_corruption(0.5)
+	apply_corruption(GameBalance.storage_daily_decay(stored_location))
 
 func apply_corruption(amount: float) -> void:
 	if amount <= 0.0:
@@ -89,9 +93,33 @@ func _update_corruption_flag() -> void:
 
 ## Helper function: Formats size_in_bytes into readable KB/MB/GB string
 func get_formatted_size() -> String:
-	if size_in_bytes < 1024 * 1024:
-		return str(snappedf(size_in_bytes / 1024.0, 0.1)) + " KB"
-	elif size_in_bytes < 1024 * 1024 * 1024:
-		return str(snappedf(size_in_bytes / (1024.0 * 1024.0), 0.1)) + " MB"
-	else:
-		return str(snappedf(size_in_bytes / (1024.0 * 1024.0 * 1024.0), 0.1)) + " GB"
+	return format_size_mb(get_size_mb())
+
+func get_size_mb() -> float:
+	if size_mb > 0.0:
+		return size_mb
+	return size_in_bytes / (1024.0 * 1024.0)
+
+func get_size_gb() -> float:
+	return get_size_mb() / 1000.0
+
+static func format_size_mb(mb: float) -> String:
+	if mb < 1.0:
+		return "%sKB" % _trim_number(mb * 1000.0)
+	if mb < 1000.0:
+		return "%sMB" % _trim_number(mb)
+	if mb < 1000000.0:
+		return "%sGB" % _trim_number(mb / 1000.0)
+	return "%sTB" % _trim_number(mb / 1000000.0)
+
+static func _trim_number(value: float) -> String:
+	var rounded := snappedf(value, 0.1)
+	if is_equal_approx(rounded, roundf(rounded)):
+		return str(int(roundf(rounded)))
+	return str(rounded)
+
+## Risk status from the last verification ("" if never verified).
+func get_risk_status() -> String:
+	if not has_verification_snapshot:
+		return ""
+	return snapshot_risk

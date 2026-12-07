@@ -153,7 +153,7 @@ func add_stored_file(file: FileItem):
 	stored_files.append(file)
 	
 	# Add the file size to used capacity, converting MB to GB.
-	var file_size_gb = (file.size_in_bytes / (1024.0 * 1024.0)) / 1024.0
+	var file_size_gb = file.get_size_gb()
 	used_capacity_gb = minf(used_capacity_gb + file_size_gb, max_capacity_gb)
 	
 	update_display()
@@ -163,7 +163,7 @@ func remove_stored_file(file: FileItem):
 		return
 
 	stored_files.erase(file)
-	var file_size_gb = (file.size_in_bytes / (1024.0 * 1024.0)) / 1024.0
+	var file_size_gb = file.get_size_gb()
 	used_capacity_gb = maxf(used_capacity_gb - file_size_gb, 0.0)
 	update_display()
 	_refresh_file_list_ui()

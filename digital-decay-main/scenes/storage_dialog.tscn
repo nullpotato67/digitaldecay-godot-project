@@ -78,35 +78,35 @@ size_flags_horizontal = 8
 unique_name_in_owner = true
 layout_mode = 2
 drive_name = "Internal Drive"
-max_capacity_gb = 500.0
+max_capacity_gb = 16.0
 used_capacity_gb = 0.0
 
 [node name="ExternalCard" parent="PanelContainer/VBoxContainer/SelectionPage/DriveListVBox" instance=ExtResource("3_534yh")]
 unique_name_in_owner = true
 layout_mode = 2
 drive_name = "External Drive"
-max_capacity_gb = 1000.0
+max_capacity_gb = 48.0
 used_capacity_gb = 0.0
 
 [node name="CloudCard" parent="PanelContainer/VBoxContainer/SelectionPage/DriveListVBox" instance=ExtResource("3_534yh")]
 unique_name_in_owner = true
 layout_mode = 2
 drive_name = "Cloud Storage"
-max_capacity_gb = 200.0
+max_capacity_gb = 96.0
 used_capacity_gb = 0.0
 
 [node name="LocalCard" parent="PanelContainer/VBoxContainer/SelectionPage/DriveListVBox" instance=ExtResource("3_534yh")]
 unique_name_in_owner = true
 layout_mode = 2
 drive_name = "Local Server"
-max_capacity_gb = 500.0
+max_capacity_gb = 256.0
 used_capacity_gb = 0.0
 
 [node name="USBCard" parent="PanelContainer/VBoxContainer/SelectionPage/DriveListVBox" instance=ExtResource("3_534yh")]
 unique_name_in_owner = true
 layout_mode = 2
 drive_name = "USB"
-max_capacity_gb = 32.0
+max_capacity_gb = 24.0
 used_capacity_gb = 0.0
 
 [node name="SavingPage" type="VBoxContainer" parent="PanelContainer/VBoxContainer"]

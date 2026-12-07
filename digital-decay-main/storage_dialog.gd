@@ -229,7 +229,7 @@ func _start_saving_process():
 	var live_drive = _get_live_drive(selected_drive_type)
 	var used_gb = live_drive.used_capacity_gb if live_drive else selected_card.used_capacity_gb
 	var max_gb = live_drive.max_capacity_gb if live_drive else selected_card.max_capacity_gb
-	var file_size_gb = float(current_file.size_in_bytes) / (1024.0 * 1024.0 * 1024.0)
+	var file_size_gb = current_file.get_size_gb()
 	if used_gb + file_size_gb > max_gb:
 		file_info_label.text = base_file_info_text + "\nNot enough free space on this drive."
 		_set_backup_notice("Not enough free space on this drive.")
@@ -258,8 +258,8 @@ func _start_saving_process():
 	progress_bar.value = 0.0
 	log_text_edit.clear()
 	
-	var size_mb = current_file.size_in_bytes / (1024.0 * 1024.0)
-	var duration = clampf(0.8 + size_mb * 0.1, 1.0, 4.0)
+	# Action time from ActionTime.xlsx: base x file size x target drive speed.
+	var duration = GameBalance.action_seconds("backup" if is_backup_mode else "store", current_file.get_size_mb(), selected_drive_type)
 	
 	if current_tween and current_tween.is_running():
 		current_tween.kill()
@@ -791,15 +791,15 @@ func _set_backup_notice(message: String):
 func _init_drive_cards():
 	if drive_cards.size() >= 5:
 		if drive_cards[0]:
-			drive_cards[0].setup_drive("Internal Drive", 0.0, 500.0)
+			drive_cards[0].setup_drive("Internal Drive", 0.0, GameBalance.storage_capacity_gb("internal"))
 		if drive_cards[1]:
-			drive_cards[1].setup_drive("External Drive", 0.0, 1000.0, ICON_EXTERNAL)
+			drive_cards[1].setup_drive("External Drive", 0.0, GameBalance.storage_capacity_gb("external"), ICON_EXTERNAL)
 		if drive_cards[2]:
-			drive_cards[2].setup_drive("Cloud Storage", 0.0, 200.0, ICON_CLOUD)
+			drive_cards[2].setup_drive("Cloud Storage", 0.0, GameBalance.storage_capacity_gb("cloud"), ICON_CLOUD)
 		if drive_cards[3]:
-			drive_cards[3].setup_drive("Local Server", 0.0, 500.0, ICON_LOCAL)
+			drive_cards[3].setup_drive("Local Server", 0.0, GameBalance.storage_capacity_gb("local"), ICON_LOCAL)
 		if drive_cards[4]:
-			drive_cards[4].setup_drive("USB", 0.0, 32.0, ICON_USB)
+			drive_cards[4].setup_drive("USB", 0.0, GameBalance.storage_capacity_gb("usb"), ICON_USB)
 
 func _sync_drive_cards():
 	for card in drive_cards:

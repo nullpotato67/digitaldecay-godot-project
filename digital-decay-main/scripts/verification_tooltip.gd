@@ -25,6 +25,7 @@ var _format_value: Label
 var _backups_value: Label
 var _verified_value: Label
 var _threats_value: Label
+var _risk_value: Label
 var _owner: Control = null
 
 
@@ -42,11 +43,13 @@ func show_for(file: FileItem, card: Control) -> void:
 	_integrity_value.text = "%.0f%%" % file.snapshot_integrity
 	_integrity_value.add_theme_color_override("font_color", _integrity_color(file.snapshot_integrity))
 	_format_value.text = file.snapshot_format_status if not file.snapshot_format_status.is_empty() else "—"
-	_format_value.add_theme_color_override("font_color", WARN_COLOR if file.snapshot_format_status == "Outdated" else TEXT_COLOR)
+	_format_value.add_theme_color_override("font_color", WARN_COLOR if file.snapshot_format_status == "Unsupported" else TEXT_COLOR)
 	_backups_value.text = str(file.snapshot_backups)
 	_verified_value.text = _days_ago_text(file.snapshot_day)
 	_threats_value.text = "1 Found" if file.snapshot_threat_detected else "None"
 	_threats_value.add_theme_color_override("font_color", BAD_COLOR if file.snapshot_threat_detected else TEXT_COLOR)
+	_risk_value.text = "%s Risk" % file.snapshot_risk
+	_risk_value.add_theme_color_override("font_color", _risk_color(file.snapshot_risk))
 	_panel.reset_size()
 	_panel.show()
 	_place_near_mouse()
@@ -94,6 +97,15 @@ func _days_ago_text(day: int) -> String:
 	if diff == 1:
 		return "Day %d (1 day ago)" % day
 	return "Day %d (%d days ago)" % [day, diff]
+
+
+func _risk_color(risk: String) -> Color:
+	match risk:
+		GameBalance.RISK_HIGH:
+			return BAD_COLOR
+		GameBalance.RISK_MODERATE:
+			return WARN_COLOR
+	return GOOD_COLOR
 
 
 func _integrity_color(value: float) -> Color:
@@ -144,6 +156,7 @@ func _build() -> void:
 	_backups_value = _add_row(column, "Backups")
 	_verified_value = _add_row(column, "Last Verified")
 	_threats_value = _add_row(column, "Threats Detected")
+	_risk_value = _add_row(column, "Risk Status")
 
 	var footer := _label("Verify again to see current status.", 11, MUTED_TEXT)
 	column.add_child(footer)

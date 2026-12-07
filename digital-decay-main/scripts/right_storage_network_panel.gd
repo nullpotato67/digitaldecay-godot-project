@@ -164,7 +164,7 @@ func name_lbl_or_size(size_lbl: Label, file: FileItem):
 	if file.has_method("get_formatted_size"):
 		size_lbl.text = file.get_formatted_size()
 	else:
-		size_lbl.text = "%.2f MB" % (file.size_in_bytes / (1024.0 * 1024.0))
+		size_lbl.text = file.get_formatted_size()
 
 
 # Return to the drive list.

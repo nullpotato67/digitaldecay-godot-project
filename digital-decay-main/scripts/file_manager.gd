@@ -7,6 +7,11 @@ signal file_stored(file: FileItem, location_id: String)
 signal file_moved(file: FileItem, previous_location_id: String, new_location_id: String)
 signal file_deleted(file: FileItem)
 signal backup_created(original_file: FileItem, backup_copy: FileItem, location_id: String)
+# A file's icon or verification info changed (cards refresh themselves).
+signal file_display_changed(file: FileItem)
+
+func notify_file_display_changed(file: FileItem) -> void:
+	emit_signal("file_display_changed", file)
 
 # Daily pending files (6 per day)
 var pending_files: Array[FileItem] = []
@@ -25,81 +30,65 @@ var weekly_deleted_count: int = 0
 # Latest weekly report values, shown in the "Weekly Report" email.
 var last_weekly_report: Dictionary = {}
 
-# Sample file names and types for simulation
-const SAMPLE_FILES = [
-	{"name": "research_paper_1998", "type": "pdf", "subject": "Science/Technology", "min_mb": 10, "max_mb": 50},
-	{"name": "Rainfall_Recording_2306", "type": "mp3", "subject": "Audio Recording", "min_mb": 1, "max_mb": 10},
-	{"name": "newsbroadcast_20050721", "type": "mov", "subject": "News/Media", "min_mb": 500, "max_mb": 2048},
-	{"name": "Parliament_record_205", "type": "zip", "subject": "Government Records", "min_mb": 15, "max_mb": 100},
-	{"name": "cityscape_photo_2010", "type": "jpg", "subject": "Photography", "min_mb": 2, "max_mb": 8},
-	{"name": "financial_audit_v2", "type": "pdf", "subject": "Finance", "min_mb": 5, "max_mb": 20},
-	{"name": "system_log_archive", "type": "log", "subject": "System Record", "min_mb": 1, "max_mb": 5},
-	{"name": "satellite_image_raw", "type": "png", "subject": "Science/Technology", "min_mb": 100, "max_mb": 800}
-]
+# Catalog entries already handed out (each catalog file arrives only once).
+var _used_catalog_indices: Array[int] = []
 
-const ICON_DOCUMENT = preload("res://assets/final/file_document.png")
-const ICON_MUSIC = preload("res://assets/final/file_music.png")
-const ICON_PDF = preload("res://assets/final/file_pdf.png")
-const ICON_PICTURE = preload("res://assets/final/file_picture.png")
-const ICON_VIDEO = preload("res://assets/final/file_video.png")
-const ICON_ZIP = preload("res://assets/final/file_zip.png")
-
-func _get_file_icon(file_type: String) -> Texture2D:
-	match file_type:
-		"mp3":
-			return ICON_MUSIC
-		"pdf":
-			return ICON_PDF
-		"jpg", "png":
-			return ICON_PICTURE
-		"mov":
-			return ICON_VIDEO
-		"zip":
-			return ICON_ZIP
-		"log":
-			return ICON_DOCUMENT
-	return ICON_DOCUMENT
+const VIRUS_ARRIVAL_DAY: int = 4  # IT Support warns about malware on Day 4.
 
 func _ready():
-	# Generate Day 1 data on startup for testing (6 files)
+	# Generate Day 1 data on startup (6 files)
 	generate_daily_files(6, 1)
 
-## Called daily: Generates N new files linked to current_day
+## Called daily: hands out N new files from the file catalog (GameBalance.FILE_CATALOG).
+## The virus file arrives on Day 4; all other files are picked at random.
 func generate_daily_files(count: int = 6, current_day: int = 1):
-	var virus_file_index: int = randi_range(0, count - 1) if current_day == 4 and count > 0 else -1
-	for i in range(count):
-		var sample = SAMPLE_FILES.pick_random()
-		var file = FileItem.new()
-		file.id = "file_" + str(Time.get_ticks_msec()) + "_" + str(i)
-		file.title = sample["name"] + "." + sample["type"]
-		file.file_type = sample["type"]
-		file.subject = sample["subject"]
-		file.icon_texture = _get_file_icon(file.file_type)
-		
-		# Randomly generate MB size and convert to bytes
-		var size_mb = randf_range(sample["min_mb"], sample["max_mb"])
-		file.size_in_bytes = int(size_mb * 1024 * 1024)
-		
-		# Generate random creation date (e.g., 06/17/2008)
-		var month = randi_range(1, 12)
-		var day = randi_range(1, 28)
-		var year = randi_range(1998, 2024)
-		file.created_date = "%02d/%02d/%d" % [month, day, year]
-		
-		# Link with current game calendar day
-		file.day_received = current_day
-		file.is_virus = i == virus_file_index
-		
-		# Content description associated with file name
-		file.content_description = "Archive system record regarding " + sample["name"] + "."
-		
-		# Register file in global system registry and pending queue
+	var picks: Array[int] = []
+	if current_day == VIRUS_ARRIVAL_DAY:
+		for index in range(GameBalance.FILE_CATALOG.size()):
+			if GameBalance.FILE_CATALOG[index]["virus"] and not _used_catalog_indices.has(index):
+				picks.append(index)
+				break
+	var available: Array[int] = []
+	for index in range(GameBalance.FILE_CATALOG.size()):
+		var entry: Dictionary = GameBalance.FILE_CATALOG[index]
+		if entry["virus"] or _used_catalog_indices.has(index) or picks.has(index):
+			continue
+		available.append(index)
+	available.shuffle()
+	while picks.size() < count and not available.is_empty():
+		picks.append(available.pop_back())
+	picks.shuffle()
+
+	for i in range(picks.size()):
+		_used_catalog_indices.append(picks[i])
+		var file := create_file_from_catalog(GameBalance.FILE_CATALOG[picks[i]], current_day, i)
 		registered_files.append(file)
 		pending_files.append(file)
-		
-	# Emit signal to notify UI refresh
+
 	emit_signal("pending_files_updated", pending_files)
-	
+
+func create_file_from_catalog(entry: Dictionary, current_day: int, index: int = 0) -> FileItem:
+	var file := FileItem.new()
+	file.id = "file_%d_%d" % [Time.get_ticks_msec(), index]
+	file.title = entry["name"]
+	var kind: String = entry["icon"]
+	file.icon_kind = "image" if kind == "img" else kind
+	file.file_type = file.icon_kind
+	file.subject = entry["subject"]
+	file.size_mb = float(entry["size_mb"])
+	file.size_in_bytes = int(file.size_mb * 1024.0 * 1024.0)
+	file.created_date = entry["created"]
+	file.content_description = entry["description"]
+	file.is_virus = entry["virus"]
+	file.format_supported = entry["format_supported"]
+	file.day_received = current_day
+	file.icon_texture = FileIcons.get_icon(file)
+	# Starting integrity is hidden until the file is verified.
+	file.integrity = GameBalance.roll_starting_integrity()
+	file.integrity_initialized = true
+	file._update_corruption_flag()
+	return file
+
 ## Apply daily natural degradation to every registered file.
 func apply_daily_file_decay():
 	for file in registered_files:
@@ -107,19 +96,26 @@ func apply_daily_file_decay():
 
 ## Scan the files currently stored in drives and return the issues found.
 func run_full_storage_scan(files_to_scan: Array[FileItem], current_day: int) -> Dictionary:
-	var results = {"files": files_to_scan.size(), "corrupted": 0, "outdated": 0, "malicious": 0}
+	var results = {"files": files_to_scan.size(), "high": 0, "moderate": 0, "low": 0, "threats": 0}
 	for file in files_to_scan:
 		if not file.is_verified:
 			file.initialize_verification(current_day)
 		else:
 			file.last_verified_day = current_day
+		# A scan finds viruses just like Verify does.
+		file.is_virus_revealed = file.is_virus
 		file.record_verification_snapshot(current_day)
-		if file.is_corrupted or file.integrity < 75.0:
-			results["corrupted"] += 1
-		if file.format_status == "Outdated":
-			results["outdated"] += 1
-		if file.is_malicious:
-			results["malicious"] += 1
+		file.icon_texture = FileIcons.get_icon(file)
+		notify_file_display_changed(file)
+		match file.snapshot_risk:
+			GameBalance.RISK_HIGH:
+				results["high"] += 1
+			GameBalance.RISK_MODERATE:
+				results["moderate"] += 1
+			_:
+				results["low"] += 1
+		if file.snapshot_threat_detected:
+			results["threats"] += 1
 	return results
 
 ## Generate End of Day Report
@@ -129,7 +125,8 @@ func generate_end_of_day_report(current_day: int) -> FileItem:
 	report.title = "EOD_Report_Day_%d.log" % current_day
 	report.file_type = "log"
 	report.subject = "System Report"
-	report.icon_texture = _get_file_icon(report.file_type)
+	report.icon_kind = "text"
+	report.icon_texture = FileIcons.get_icon(report)
 	report.size_in_bytes = randi_range(1024, 50000)
 	report.created_date = Time.get_date_string_from_system()
 	report.day_received = current_day
@@ -145,7 +142,8 @@ func generate_end_of_week_report(current_week: int, current_day: int) -> FileIte
 	report.title = "EOW_Summary_Week_%d.log" % current_week
 	report.file_type = "log"
 	report.subject = "System Report"
-	report.icon_texture = _get_file_icon(report.file_type)
+	report.icon_kind = "text"
+	report.icon_texture = FileIcons.get_icon(report)
 	report.size_in_bytes = randi_range(50000, 500000)
 	report.created_date = Time.get_date_string_from_system()
 	report.day_received = current_day

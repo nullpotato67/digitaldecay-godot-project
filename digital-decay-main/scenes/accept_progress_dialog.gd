@@ -55,7 +55,8 @@ func _on_title_bar_gui_input(event: InputEvent):
 
 # --- Task startup and processing ---
 
-func start_task(task_id: String, title_text: String, start_msg: String, file_size_bytes: int, on_complete_callback: Callable):
+## duration_seconds < 0 falls back to a size-based estimate.
+func start_task(task_id: String, title_text: String, start_msg: String, file_size_bytes: int, on_complete_callback: Callable, duration_seconds: float = -1.0):
 	current_task_id = task_id
 	is_running = true
 	virus_warning_row.hide()
@@ -64,7 +65,7 @@ func start_task(task_id: String, title_text: String, start_msg: String, file_siz
 	dialog_label.text = start_msg
 	
 	var size_mb = file_size_bytes / (1024.0 * 1024.0)
-	var duration = clampf(0.5 + size_mb * 0.05, 0.5, 3.0)
+	var duration = duration_seconds if duration_seconds > 0.0 else clampf(0.5 + size_mb * 0.05, 0.5, 3.0)
 	
 	progress_bar.value = 0.0
 	progress_bar.show()

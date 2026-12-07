@@ -91,8 +91,7 @@ func _on_yes_pressed():
 	progress_bar.show()
 	
 	# Set the repair duration based on file size.
-	var size_mb = current_file.size_in_bytes / (1024.0 * 1024.0)
-	var duration = clampf(0.8 + size_mb * 0.08, 0.8, 3.5)
+	var duration = GameBalance.action_seconds("repair", current_file.get_size_mb(), current_file.stored_location)
 	
 	if current_tween and current_tween.is_running():
 		current_tween.kill()
