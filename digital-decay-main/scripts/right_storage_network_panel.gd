@@ -276,7 +276,7 @@ func _show_state(state: int, animate: bool = true) -> void:
 	for drive in range(drive_layers.size()):
 		var rect := drive_layers[drive]
 		var texture: Texture2D = state_textures[state][drive]
-		var target := UIArt.px(Vector2(0, float(tops[drive])))
+		var target: Vector2 = UIArt.px(Vector2(0, float(tops[drive])))
 		rect.visible = true
 		var growing := rect.texture == null or texture.get_height() >= rect.texture.get_height()
 		if slide_tween and animate and previous >= 0:

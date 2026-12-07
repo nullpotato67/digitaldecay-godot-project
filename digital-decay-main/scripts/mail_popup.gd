@@ -211,8 +211,8 @@ func _set_reading_open(open: bool, instant: bool = false) -> void:
 	reading_open = open
 	if slide_tween:
 		slide_tween.kill()
-	var hidden_x := UIArt.px(CARD_ART.x) * 1.02
-	var target_x := 0.0 if open else hidden_x
+	var hidden_x: float = UIArt.px(CARD_ART.x) * 1.02
+	var target_x: float = 0.0 if open else hidden_x
 	if instant:
 		reading_page.position.x = target_x
 		reading_page.visible = open
