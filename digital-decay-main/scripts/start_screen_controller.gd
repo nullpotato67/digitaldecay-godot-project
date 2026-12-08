@@ -251,6 +251,11 @@ func begin_blizzard_restart_flow() -> void:
 	await _run_loading_sequence(true)
 
 func _on_shift_ended():
+	# Ending the shift takes priority: cancel any running action, scan or drag and
+	# close every window before the Shift Ended screen appears.
+	if get_viewport().gui_is_dragging():
+		get_viewport().gui_cancel_drag()
+	reset_workstation()
 	start_page.hide()
 	transition_page.hide()
 	loading_layer.hide()
