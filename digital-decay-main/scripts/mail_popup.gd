@@ -73,8 +73,8 @@ func _build_card() -> void:
 	card.size = UIArt.px(CARD_ART)
 	card.clip_contents = true
 	for art_name in EMAIL_ART:
-		unread_textures.append(load(_inbox_row_path(art_name, "_Inbox")))
-		read_textures.append(load(_inbox_row_path(art_name, "_Inbox_read")))
+		unread_textures.append(load(ROOT + "Email%s_Inbox.png" % art_name))
+		read_textures.append(load(ROOT + "Email%s_Inbox_read.png" % art_name))
 		var open_path := ROOT + ("Vector_Open.png" if art_name == "ArchiveSystem01" else "Email%s_Open.png" % art_name)
 		open_textures.append(load(open_path))
 
@@ -229,13 +229,6 @@ func _grant_calendar_emails(day_number: int) -> bool:
 			added = _add_email(BREACH_NOTICE_NUMBER) or added
 	return added
 
-
-## Inbox row art; until EmailITSupport02's rows exist, IT Support's first rows stand in.
-func _inbox_row_path(art_name: String, suffix: String) -> String:
-	var path := ROOT + "Email%s%s.png" % [art_name, suffix]
-	if not ResourceLoader.exists(path) and art_name == "ITSupport02":
-		path = ROOT + "EmailITSupport01%s.png" % suffix
-	return path
 
 
 func _add_email(email_number: int) -> bool:
