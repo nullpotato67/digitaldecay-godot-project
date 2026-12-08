@@ -180,7 +180,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		"from_location": file_data.stored_location if "stored_location" in file_data else ""
 	}
 	
-	# The card left behind darkens while its file is being dragged.
+	# The card left behind fades (icon and name) while its file is being dragged.
 	_set_drag_shadow(true)
 
 	# Drag preview: just the file icon, centred on the mouse, with our arrow cursor
@@ -213,25 +213,14 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	return drag_data
 
 
-# --- Drag shadow ------------------------------------------------------------------
+# --- Drag fade -------------------------------------------------------------------
 
-const DRAG_SHADOW = preload("res://assets/final/files/File_dragged_shadow.png")
-var _drag_shadow: TextureRect
+const DRAG_OPACITY: float = 0.4   # 60% lower while the file is being dragged
 
 
-## Darken the icon (File_dragged_shadow over it) while the file is being dragged.
+## Fade the card (icon and name) while its file is being dragged.
 func _set_drag_shadow(on: bool) -> void:
-	if file_icon == null:
-		return
-	if _drag_shadow == null:
-		_drag_shadow = TextureRect.new()
-		_drag_shadow.texture = DRAG_SHADOW
-		_drag_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_drag_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_drag_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_drag_shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		file_icon.add_child(_drag_shadow)
-	_drag_shadow.visible = on
+	modulate.a = DRAG_OPACITY if on else 1.0
 
 
 func _notification(what: int) -> void:
