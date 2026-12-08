@@ -30,7 +30,7 @@ const ART_ICON_RECT := Rect2(120, 276, 544, 685)
 const ART_VALUE_X: float = 1160.0
 const ART_VALUE_WIDTH: float = 900.0
 const ART_VALUE_CAP_TOPS: Array[float] = [351.0, 471.0, 593.0, 711.0, 833.0]
-const ART_DESCRIPTION_RECT := Rect2(140, 1092, 1917, 300)
+const ART_DESCRIPTION_RECT := Rect2(120, 1096, 1974, 300)   # icon-left aligned, equal margins left/right (Figma)
 const ART_TEXT_EM: float = 63.0  # Inter: 46px cap height
 const ART_BUTTON_SIZE := Vector2(582, 189)
 const ART_BUTTON_POSITIONS := {
@@ -139,7 +139,7 @@ func _update_display_info():
 	
 	var file = current_inspecting_file
 	file_icon.texture = FileIcons.get_icon(file, true)
-	UIArt.fit_file_name(file_name_value, file.title)
+	_set_file_name(file.title)
 	file_subject_value.text = file.subject if not file.subject.is_empty() else file.file_type.capitalize()
 	file_size_value.text = file.get_formatted_size()
 	file_created_value.text = file.created_date if not file.created_date.is_empty() else "—"
@@ -204,6 +204,7 @@ func _refresh_file_icons(file: FileItem) -> void:
 
 func reset_to_drop_zone():
 	current_inspecting_file = null
+	_stop_name_glide()
 	var drop_zone_skin = StyleBoxTexture.new()
 	drop_zone_skin.texture = DROP_ZONE_BACKGROUND
 	add_theme_stylebox_override("panel", drop_zone_skin)
@@ -236,3 +237,59 @@ func reset_workspace() -> void:
 	if current_inspecting_file != null:
 		FileManager.replace_workspace_file(current_inspecting_file, null)
 	reset_to_drop_zone()
+
+
+# --- Gliding file name ------------------------------------------------------------
+# A name too long for the Name column is clipped at the column edge and glides
+# left, repeating ("...1998.pdf     Research_paper_..."), never past the edge.
+
+const NAME_GLIDE_GAP := "      "
+const NAME_GLIDE_SPEED: float = 45.0   # px per second
+const NAME_GLIDE_PAUSE: float = 1.2    # seconds before each pass
+
+var _name_clip: Control
+var _name_scroll: Label
+var _name_tween: Tween
+
+
+func _set_file_name(text: String) -> void:
+	_stop_name_glide()
+	var font: Font = file_name_value.get_theme_font("font")
+	var font_size: int = file_name_value.get_theme_font_size("font_size")
+	var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	file_name_value.text = text
+	if text_width <= file_name_value.size.x:
+		file_name_value.visible = true
+		return
+	if _name_clip == null:
+		_name_clip = Control.new()
+		_name_clip.clip_contents = true
+		_name_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		file_name_value.get_parent().add_child(_name_clip)
+		_name_scroll = Label.new()
+		_name_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_name_scroll.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_name_clip.add_child(_name_scroll)
+	_name_clip.position = file_name_value.position
+	_name_clip.size = file_name_value.size
+	_name_scroll.add_theme_font_size_override("font_size", font_size)
+	_name_scroll.add_theme_color_override("font_color", file_name_value.get_theme_color("font_color"))
+	_name_scroll.text = text + NAME_GLIDE_GAP + text
+	_name_scroll.size = Vector2(0, file_name_value.size.y)
+	_name_scroll.position = Vector2.ZERO
+	file_name_value.visible = false
+	_name_clip.visible = true
+	var distance: float = font.get_string_size(text + NAME_GLIDE_GAP, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_name_tween = create_tween().set_loops()
+	_name_tween.tween_interval(NAME_GLIDE_PAUSE)
+	_name_tween.tween_property(_name_scroll, "position:x", -distance, distance / NAME_GLIDE_SPEED).from(0.0)
+
+
+func _stop_name_glide() -> void:
+	if _name_tween:
+		_name_tween.kill()
+		_name_tween = null
+	if _name_clip:
+		_name_clip.visible = false
+	if file_name_value:
+		file_name_value.visible = true

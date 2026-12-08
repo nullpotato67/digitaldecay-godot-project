@@ -180,30 +180,22 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		"from_location": file_data.stored_location if "stored_location" in file_data else ""
 	}
 	
-	# Drag preview: our arrow cursor with its tip at the mouse (so a cursor is
-	# always visible while dragging), then the file icon and its name.
+	# The card left behind darkens while its file is being dragged.
+	_set_drag_shadow(true)
+
+	# Drag preview: just the file icon, centred on the mouse, with our arrow cursor
+	# drawn at the mouse so a cursor is always visible while dragging.
 	var preview := Control.new()
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var preview_panel = PanelContainer.new()
-	preview_panel.position = Vector2(14, 10)
-	var preview_layout = HBoxContainer.new()
-
-	var preview_icon = TextureRect.new()
-	if file_icon and file_icon.texture:
-		preview_icon.texture = file_icon.texture
+	var icon_size: Vector2 = UIArt.px(Vector2(280, 352))
+	var preview_icon := TextureRect.new()
+	preview_icon.texture = file_icon.texture if file_icon else FileIcons.get_icon(file_data)
 	preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	preview_icon.custom_minimum_size = Vector2(24, 24)
-
-	var preview_label = Label.new()
-	var label_font: Font = preview_label.get_theme_font("font")
-	var label_size: int = preview_label.get_theme_font_size("font_size")
-	preview_label.text = UIArt.middle_ellipsis(file_data.title, label_font, label_size, 220.0)
-
-	preview_layout.add_child(preview_icon)
-	preview_layout.add_child(preview_label)
-	preview_panel.add_child(preview_layout)
-	preview.add_child(preview_panel)
+	preview_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_icon.size = icon_size
+	preview_icon.position = -icon_size * 0.5
+	preview.add_child(preview_icon)
 
 	var arrow_texture: Texture2D = load(CustomCursor.CURSOR_PATH)
 	if arrow_texture:
@@ -219,3 +211,29 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 
 	set_drag_preview(preview)
 	return drag_data
+
+
+# --- Drag shadow ------------------------------------------------------------------
+
+const DRAG_SHADOW = preload("res://assets/final/files/File_dragged_shadow.png")
+var _drag_shadow: TextureRect
+
+
+## Darken the icon (File_dragged_shadow over it) while the file is being dragged.
+func _set_drag_shadow(on: bool) -> void:
+	if file_icon == null:
+		return
+	if _drag_shadow == null:
+		_drag_shadow = TextureRect.new()
+		_drag_shadow.texture = DRAG_SHADOW
+		_drag_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_drag_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_drag_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_drag_shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		file_icon.add_child(_drag_shadow)
+	_drag_shadow.visible = on
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END:
+		_set_drag_shadow(false)

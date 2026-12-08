@@ -86,6 +86,12 @@ func set_debug_time_paused(paused: bool):
 func set_time_scale(scale: float):
 	time_scale = clampf(scale, 0.1, 20.0)
 
+## Set how many seconds of the shift remain (e.g. 30 s after the storm outage).
+func set_time_left(seconds: float) -> void:
+	time_left = clampf(seconds, 0.0, DAY_DURATION_SECONDS)
+	is_shift_ended = false
+	time_updated.emit(time_left, DAY_DURATION_SECONDS)
+
 func set_time_to_4_50_pm():
 	# The workday runs from 9 AM to 5 PM; 4:50 PM leaves 10 of 480 minutes.
 	time_left = DAY_DURATION_SECONDS * (10.0 / 480.0)
