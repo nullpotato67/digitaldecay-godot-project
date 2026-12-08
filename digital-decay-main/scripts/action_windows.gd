@@ -87,6 +87,8 @@ func _ready() -> void:
 	window = Control.new()
 	add_child(window)
 	resized.connect(_center)
+	if not GameCalendar.power_outage.is_connected(_on_power_outage):
+		GameCalendar.power_outage.connect(_on_power_outage)
 	if not GameCalendar.extreme_weather_rain_started.is_connected(_on_extreme_weather):
 		GameCalendar.extreme_weather_rain_started.connect(_on_extreme_weather)
 
@@ -575,3 +577,15 @@ func _spaced_size(gigabytes: float) -> String:
 		if text.ends_with(unit):
 			return text.trim_suffix(unit) + " " + unit
 	return text
+
+
+## Power outage while an action is running: the file loses 15% integrity.
+const OUTAGE_FILE_DAMAGE: float = 15.0
+
+func _on_power_outage() -> void:
+	if not is_running or current_file == null:
+		return
+	var file := current_file
+	_cancel_running()
+	file.apply_corruption(OUTAGE_FILE_DAMAGE)
+	close()

@@ -80,7 +80,16 @@ static func storage_levels(storage_id: String) -> Array:
 	return STORAGE_LEVELS.get(storage_id, [0.0, 0.0, 0.0, 0.0])
 
 static func storage_daily_decay(storage_id: String) -> float:
-	return float(STORAGES.get(storage_id, {}).get("daily_decay", 0.0))
+	return float(STORAGES.get(storage_id, {}).get("daily_decay", 0.0)) + storage_health_decay_penalty(storage_id)
+
+## Each storage's own health (100 = default). A storage repair cut short by the
+## power outage costs 10%; a completed repair restores it to 100%.
+static var storage_health: Dictionary = {}
+
+## +1% daily file degradation for every full 10% of storage health lost.
+static func storage_health_decay_penalty(storage_id: String) -> float:
+	var health: float = float(storage_health.get(storage_id, 100.0))
+	return floor((100.0 - health + 0.001) / 10.0)
 
 static func size_multiplier(size_mb: float) -> float:
 	var multiplier := 1.0

@@ -239,6 +239,8 @@ func begin_blizzard_restart_flow() -> void:
 	if is_blizzard_restart_flow:
 		return
 	is_blizzard_restart_flow = true
+	# Damage whatever was in progress before the windows get closed.
+	GameCalendar.power_outage.emit()
 	GameCalendar.pause_timer()
 	reset_workstation()
 	restart_placeholder_layer.hide()

@@ -149,6 +149,7 @@ func _ready() -> void:
 	visible = false
 	GRAPH_TEXTURES = [load(ROOT + "graph0.png"), load(ROOT + "graph1.png"), load(ROOT + "graph2.png")]
 	_build_interface()
+	GameCalendar.power_outage.connect(_on_power_outage)
 
 
 func _process(delta: float) -> void:
@@ -492,14 +493,13 @@ func _update_drive_stats() -> void:
 			healthy += 1
 		if file.is_verified:
 			verified += 1
-	var average_integrity := integrity_total / files.size() if not files.is_empty() else 100.0
 
 	used_label.text = "%s of %s used" % [_format_size(used_gb), _format_size(max_gb)]
 	var bar_size: Vector2 = UIArt.px(BAR_SIZE)
 	bar_fill.visible = used_ratio > 0.0 or not files.is_empty()
 	# At least a small rounded sliver once the drive holds any file.
 	bar_fill.size = Vector2(maxf(bar_size.x * used_ratio, bar_size.y * 1.6), bar_size.y)
-	metric_labels[0].text = "%.0f%%" % average_integrity
+	metric_labels[0].text = "%.0f%%" % selected_drive.storage_health   # the drive's own health
 	metric_labels[1].text = "%.0f%%" % selected_drive.storage_integrity
 	metric_labels[2].text = _trim_percent(GameBalance.storage_daily_decay(DRIVE_IDS[index]))
 	# Each storage's own Capacity / Security / Accessibility / Performance levels (out of 5).
@@ -825,3 +825,14 @@ func _pill(color: Color, grow: float) -> Panel:
 	pill.add_theme_stylebox_override("panel", style)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return pill
+
+
+## Power outage during a Full Storage Scan: every file being scanned loses 15%.
+const OUTAGE_FILE_DAMAGE: float = 15.0
+
+func _on_power_outage() -> void:
+	if not is_scanning:
+		return
+	for file in scan_queue:
+		file.apply_corruption(OUTAGE_FILE_DAMAGE)
+	_cancel_full_scan()

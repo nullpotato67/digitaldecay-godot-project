@@ -16,6 +16,9 @@ const STORAGE_REPAIR_DURATION_SECONDS: float = 60.0
 var stored_files: Array[FileItem] = []
 var is_expanded: bool = false
 var storage_integrity: float = 100.0
+## Drive health (Storage Health in Manage Storage). See GameBalance.storage_health.
+var storage_health: float = 100.0
+const OUTAGE_HEALTH_LOSS: float = 10.0
 var is_repairing: bool = false
 var is_weather_unavailable: bool = false
 var repair_time_remaining: float = 0.0
@@ -42,6 +45,8 @@ func _ready():
 	icon_rect.custom_minimum_size = Vector2(48, 48)
 	if not GameCalendar.day_changed.is_connected(_on_day_changed):
 		GameCalendar.day_changed.connect(_on_day_changed)
+	if not GameCalendar.power_outage.is_connected(_on_power_outage):
+		GameCalendar.power_outage.connect(_on_power_outage)
 	if not GameCalendar.extreme_weather_rain_started.is_connected(_on_extreme_weather_rain_started):
 		GameCalendar.extreme_weather_rain_started.connect(_on_extreme_weather_rain_started)
 	# Refresh the display as soon as the node is ready.
@@ -77,8 +82,27 @@ func _finish_storage_repair():
 			file.is_corrupted = file.integrity < 75.0
 	is_repairing = false
 	repair_time_remaining = 0.0
+	# A completed repair brings the drive back to full health (default decay rate).
+	_set_storage_health(100.0)
 	update_display()
 	repair_state_changed.emit(self)
+
+## Power outage during a storage repair: the repair is lost and the drive
+## loses 10% health (+1% daily file degradation per 10% lost).
+func _on_power_outage() -> void:
+	if not is_repairing:
+		return
+	is_repairing = false
+	repair_time_remaining = 0.0
+	_set_storage_health(storage_health - OUTAGE_HEALTH_LOSS)
+	update_display()
+	repair_state_changed.emit(self)
+
+func _set_storage_health(value: float) -> void:
+	storage_health = clampf(value, 0.0, 100.0)
+	var storage_id := GameBalance.storage_id_for_name(drive_name)
+	if not storage_id.is_empty():
+		GameBalance.storage_health[storage_id] = storage_health
 
 func _on_day_changed(_new_day: int, _week: int, _day_in_week: int):
 	is_weather_unavailable = false

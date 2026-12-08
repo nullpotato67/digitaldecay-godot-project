@@ -2,6 +2,8 @@ extends Node
 
 # --- Signals ---
 # Emitted each second with the remaining and total time.
+## The storm cuts the power (computer outage). Anything in progress is damaged.
+signal power_outage
 signal time_updated(time_left: float, total_time: float)
 # Emitted when the day advances with the total day, week, and weekday.
 signal day_changed(current_day: int, current_week: int, day_in_week: int)
