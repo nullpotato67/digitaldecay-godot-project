@@ -16,9 +16,9 @@ const CLOCK_FONT_ART: float = 63.0
 ## name -> [hit-area left (art x), icon texture, icon top-left (art)]
 const BUTTONS := {
 	"power": [48.0, preload("res://assets/final/widgets/bar/Power_Button.png"), Vector2(64, 2480)],
-	"mail": [3444.0, preload("res://assets/final/widgets/bar/Mail_Button.png"), Vector2(3488, 2485)],
-	"news": [3664.0, preload("res://assets/final/widgets/bar/NewsWeather_Button.png"), Vector2(3708, 2478)],
-	"calendar": [3876.0, preload("res://assets/final/widgets/bar/Calendar_Button.png"), Vector2(3925, 2475)],
+	"mail": [3344.0, preload("res://assets/final/widgets/bar/Mail_Button.png"), Vector2(3388, 2485)],
+	"news": [3564.0, preload("res://assets/final/widgets/bar/NewsWeather_Button.png"), Vector2(3608, 2478)],
+	"calendar": [3776.0, preload("res://assets/final/widgets/bar/Calendar_Button.png"), Vector2(3825, 2475)],
 }
 const WIDGET_NODES := {"mail": "MailPopup", "news": "NewsPopup", "calendar": "CalendarPopup"}
 
@@ -46,7 +46,7 @@ var widgets: Dictionary = {}
 var power_menu: WidgetPopup
 var time_label: Label
 const MAIL_UNREAD_ICON = preload("res://assets/final/widgets/bar/Mail_Button_Unread.png")
-const MAIL_UNREAD_POSITION := Vector2(3488, 2467)
+const MAIL_UNREAD_POSITION := Vector2(3388, 2467)
 var mail_icon: TextureRect
 var mail_unread_icon: TextureRect
 

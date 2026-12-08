@@ -6,7 +6,7 @@ extends WidgetPopup
 ## current day the highlighted one, and a clicked day the hover sprite.
 
 const CARD_ART := Vector2(880, 1212)
-const CARD_POSITION_ART := Vector2(3530, 1212)   # centred over the calendar icon (x 3970)
+const CARD_POSITION_ART := Vector2(3430, 1212)   # centred over the calendar icon (x 3870)
 const BACKGROUND = preload("res://assets/final/widgets/calendar/Calendar_bg.png")
 const DAY_SLOT_CENTERS: Array[Vector2] = [
 	Vector2(283, 331), Vector2(381, 331), Vector2(478, 331),
