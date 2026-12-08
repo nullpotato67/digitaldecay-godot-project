@@ -22,7 +22,9 @@ const EMAIL_ART: Array[String] = [
 	"BryanAbrams02",      # 5 Damn
 	"ITSupport01",        # 6 Increased Suspicious Activities
 	"ArchiveSystem01",    # 7 Weekly Report: Week 1
+	"ITSupport02",        # 8 Malicious Files Detected in the Main Archive (Day 6, only if a virus was archived)
 ]
+const BREACH_NOTICE_NUMBER: int = 8
 const WEEKLY_REPORT_INDEX: int = 6
 
 # Layout (art px, relative to the card)
@@ -34,14 +36,18 @@ const READING_WIDTH: float = 740.0
 const READING_BOTTOM_MARGIN: float = 56.0
 const SLIDE_TIME: float = 0.38
 
-# Weekly report values on Vector_Open (740 px wide): left edge after each label, cap top.
+# Weekly report values on Vector_Open (750 px art shown 740 wide): left edge just
+# after each label, cap top. Same size/colour as the labels.
 const WEEKLY_REPORT_VALUE_POSITIONS: Array[Vector2] = [
-	Vector2(300, 537), Vector2(393, 575), Vector2(323, 614), Vector2(283, 652), Vector2(298, 690)
+	Vector2(288, 576), Vector2(308, 615), Vector2(340, 653), Vector2(315, 692),
+	Vector2(343, 729), Vector2(339, 768), Vector2(278, 806), Vector2(288, 845),
 ]
-const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "integrity", "subject", "storage"]
-const WEEKLY_REPORT_FONT_ART: float = 32.0
+const WEEKLY_REPORT_KEYS: Array[String] = ["archived", "discarded", "lost", "integrity", "breaches", "backups", "subject", "storage"]
+const WEEKLY_REPORT_FONT_ART: float = 30.0
+const WEEKLY_REPORT_TEXT := Color("#1e1e1e")
+const WEEKLY_REPORT_ALERT := Color("#e0103a")   # breaches above 0
 
-var read_status: Array[bool] = [false, false, false, false, false, false, false]
+var read_status: Array[bool] = [false, false, false, false, false, false, false, false]
 var available_email_numbers: Array[int] = [1, 2, 3]
 var unread_textures: Array[Texture2D] = []
 var read_textures: Array[Texture2D] = []
@@ -67,8 +73,8 @@ func _build_card() -> void:
 	card.size = UIArt.px(CARD_ART)
 	card.clip_contents = true
 	for art_name in EMAIL_ART:
-		unread_textures.append(load(ROOT + "Email%s_Inbox.png" % art_name))
-		read_textures.append(load(ROOT + "Email%s_Inbox_read.png" % art_name))
+		unread_textures.append(load(_inbox_row_path(art_name, "_Inbox")))
+		read_textures.append(load(_inbox_row_path(art_name, "_Inbox_read")))
 		var open_path := ROOT + ("Vector_Open.png" if art_name == "ArchiveSystem01" else "Email%s_Open.png" % art_name)
 		open_textures.append(load(open_path))
 
@@ -99,7 +105,7 @@ func _build_card() -> void:
 	reading_image.position = Vector2(UIArt.px((READING_RECT.size.x - READING_WIDTH) * 0.5), 0.0)
 	reading_column.add_child(reading_image)
 	for value_position in WEEKLY_REPORT_VALUE_POSITIONS:
-		var value_label := UIArt.label("", WEEKLY_REPORT_FONT_ART, Color("#1d1d1f"))
+		var value_label := UIArt.label("", WEEKLY_REPORT_FONT_ART, WEEKLY_REPORT_TEXT)
 		var font_size: int = value_label.get_theme_font_size("font_size")
 		value_label.position = Vector2(UIArt.px(value_position.x), UIArt.px(value_position.y) - 0.242 * font_size)
 		value_label.visible = false
@@ -218,7 +224,18 @@ func _grant_calendar_emails(day_number: int) -> bool:
 	if day_number >= 6:
 		added = _add_email(6) or added
 		added = _add_email(7) or added
+		# IT's security notice only goes out if a malicious file reached the main archive.
+		if int(FileManager.last_weekly_report.get("breaches", 0)) > 0:
+			added = _add_email(BREACH_NOTICE_NUMBER) or added
 	return added
+
+
+## Inbox row art; until EmailITSupport02's rows exist, IT Support's first rows stand in.
+func _inbox_row_path(art_name: String, suffix: String) -> String:
+	var path := ROOT + "Email%s%s.png" % [art_name, suffix]
+	if not ResourceLoader.exists(path) and art_name == "ITSupport02":
+		path = ROOT + "EmailITSupport01%s.png" % suffix
+	return path
 
 
 func _add_email(email_number: int) -> bool:
@@ -285,8 +302,11 @@ func _hide_reading_page() -> void:
 func _update_weekly_report_values(show_values: bool) -> void:
 	var report: Dictionary = FileManager.last_weekly_report
 	for i in range(weekly_report_labels.size()):
+		var key := WEEKLY_REPORT_KEYS[i]
 		weekly_report_labels[i].visible = show_values
-		weekly_report_labels[i].text = str(report.get(WEEKLY_REPORT_KEYS[i], "—"))
+		weekly_report_labels[i].text = str(report.get(key, "—"))
+		var alert := key == "breaches" and int(report.get(key, 0)) > 0
+		weekly_report_labels[i].add_theme_color_override("font_color", WEEKLY_REPORT_ALERT if alert else WEEKLY_REPORT_TEXT)
 
 
 func _on_back_hover(button: TextureButton, hovering: bool) -> void:
