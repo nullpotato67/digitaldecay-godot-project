@@ -3,9 +3,9 @@ extends Node
 const EMAIL_04_NUMBER: int = 4
 const EMAIL_05_NUMBER: int = 5
 const EMAIL_06_NUMBER: int = 6
-const DAY_2_MAIL_DELAY_SECONDS: float = 120.0
+const DAY_2_MAIL_DELAY_SECONDS: float = 60.0      # Antonio's storm email, 1 min into Day 2
 const DAY_4_MAIL_DELAY_SECONDS: float = 2.0
-const CIRCUIT_FAILURE_DELAY_SECONDS: float = 10.0
+const CIRCUIT_FAILURE_DELAY_SECONDS: float = 30.0  # power outage 30 s after that email (storm days only)
 const EMAIL_05_DELAY_AFTER_LOGIN_SECONDS: float = 2.0
 
 var mail_popup

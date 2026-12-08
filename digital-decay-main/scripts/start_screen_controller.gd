@@ -2,8 +2,9 @@ extends Control
 
 signal blizzard_restart_login_completed
 
-## After the storm outage, the player logs back in with this much of the shift left.
-const BLIZZARD_RESTART_SHIFT_SECONDS: float = 30.0
+## After the storm outage, the player logs back in with one of these amounts of
+## shift left (picked at random): the outage skipped most of the day in game time.
+const BLIZZARD_RESTART_SHIFT_CHOICES: Array[float] = [30.0, 45.0]
 
 const LOADING_LOGO = preload("res://assets/final/startingscreen/loading_logo.png")
 const LOADING_BLANK = preload("res://assets/final/startingscreen/loading_blank.png")
@@ -288,7 +289,7 @@ func _on_transition_login_pressed():
 	hide()
 	if restart_placeholder_layer and is_blizzard_restart_flow:
 		is_blizzard_restart_flow = false
-		GameCalendar.set_time_left(BLIZZARD_RESTART_SHIFT_SECONDS)
+		GameCalendar.set_time_left(BLIZZARD_RESTART_SHIFT_CHOICES.pick_random())
 		GameCalendar.resume_timer()
 		blizzard_restart_login_completed.emit()
 	else:
