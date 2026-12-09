@@ -37,7 +37,8 @@ var last_weekly_report: Dictionary = {}
 var _used_catalog_indices: Array[int] = []
 
 const VIRUS_ARRIVAL_DAY: int = 4  # first day the virus file can appear (IT Support warns about malware that day)
-const VIRUS_DAILY_CHANCE: float = 0.5
+const VIRUS_FIRST_DAY_CHANCE: float = 0.7   # chance on Day 4
+const VIRUS_DAILY_CHANCE: float = 0.5       # chance on each later day until it arrives
 
 func _ready():
 	# Generate Day 1 data on startup (6 files)
@@ -47,8 +48,9 @@ func _ready():
 ## The virus file arrives on Day 4; all other files are picked at random.
 func generate_daily_files(count: int = 6, current_day: int = 1):
 	var picks: Array[int] = []
-	# From Day 4 the virus file can show up: 50% chance each day until it has arrived.
-	if current_day >= VIRUS_ARRIVAL_DAY and randf() < VIRUS_DAILY_CHANCE:
+	# From Day 4 the virus file can show up: 70% on Day 4, then 50% each day until it has arrived.
+	var virus_chance := VIRUS_FIRST_DAY_CHANCE if current_day == VIRUS_ARRIVAL_DAY else VIRUS_DAILY_CHANCE
+	if current_day >= VIRUS_ARRIVAL_DAY and randf() < virus_chance:
 		for index in range(GameBalance.FILE_CATALOG.size()):
 			if GameBalance.FILE_CATALOG[index]["virus"] and not _used_catalog_indices.has(index):
 				picks.append(index)
