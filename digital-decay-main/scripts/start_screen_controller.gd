@@ -37,7 +37,6 @@ var shift_ended_button: TextureButton
 var restart_placeholder_layer: Control
 var track_size := Vector2.ZERO
 var loading_progress := 0.0
-var startup_sound: AudioStreamPlayer
 var is_blizzard_restart_flow: bool = false
 
 func _ready():
@@ -166,7 +165,6 @@ func _run_loading_sequence(is_day_transition: bool):
 	await get_tree().create_timer(1.5).timeout
 	black_screen.hide()
 	loading_layer.show()
-	_play_startup_sound()
 	loading_progress = 0.0
 	_layout_loading()
 	var tween = create_tween()
@@ -177,16 +175,6 @@ func _run_loading_sequence(is_day_transition: bool):
 		transition_page.show()
 	else:
 		start_page.show()
-
-## Startup chime, played when the loading screen (logo + progress bar) appears.
-func _play_startup_sound() -> void:
-	if startup_sound == null:
-		startup_sound = AudioStreamPlayer.new()
-		startup_sound.stream = load("res://assets/audio/sfx/starting_screen.mp3")
-		startup_sound.pitch_scale = 0.94   # slightly lower
-		add_child(startup_sound)
-	startup_sound.stop()
-	startup_sound.play()
 
 func _set_loading_progress(progress: float):
 	loading_progress = progress
