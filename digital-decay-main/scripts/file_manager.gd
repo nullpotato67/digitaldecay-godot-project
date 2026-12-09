@@ -340,6 +340,7 @@ func _build_weekly_report() -> void:
 		var subject := original.subject if not original.subject.is_empty() else original.file_type.capitalize()
 		subject_counts[subject] = int(subject_counts.get(subject, 0)) + 1
 	last_weekly_report = {
+		"week": GameCalendar.current_week,
 		"archived": archived_count,
 		"discarded": discarded_count,
 		"lost": lost_count,

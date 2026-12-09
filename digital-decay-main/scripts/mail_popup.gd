@@ -225,7 +225,9 @@ func _grant_calendar_emails(day_number: int) -> bool:
 		added = _add_email(6) or added
 		added = _add_email(7) or added
 		# IT's security notice only goes out if a malicious file reached the main archive.
-		if int(FileManager.last_weekly_report.get("breaches", 0)) > 0:
+		# Week 1 only (Days 1-5): a virus stored on Day 6 or later belongs to Week 2.
+		var report: Dictionary = FileManager.last_weekly_report
+		if int(report.get("week", 0)) == 1 and int(report.get("breaches", 0)) > 0:
 			added = _add_email(BREACH_NOTICE_NUMBER) or added
 	return added
 
