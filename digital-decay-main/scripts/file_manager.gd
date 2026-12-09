@@ -51,10 +51,15 @@ func generate_daily_files(count: int = 6, current_day: int = 1):
 			if GameBalance.FILE_CATALOG[index]["virus"] and not _used_catalog_indices.has(index):
 				picks.append(index)
 				break
+	# Files with a fixed arrival day always come on that day.
+	for index in range(GameBalance.FILE_CATALOG.size()):
+		var fixed_entry: Dictionary = GameBalance.FILE_CATALOG[index]
+		if int(fixed_entry.get("arrival_day", -1)) == current_day and not _used_catalog_indices.has(index) and not picks.has(index):
+			picks.append(index)
 	var available: Array[int] = []
 	for index in range(GameBalance.FILE_CATALOG.size()):
 		var entry: Dictionary = GameBalance.FILE_CATALOG[index]
-		if entry["virus"] or _used_catalog_indices.has(index) or picks.has(index):
+		if entry["virus"] or entry.has("arrival_day") or _used_catalog_indices.has(index) or picks.has(index):
 			continue
 		available.append(index)
 	available.shuffle()
